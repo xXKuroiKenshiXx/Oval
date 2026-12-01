@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.5.5] - 2026-11-30
+
+### Fixed
+- El modo MP3 prioriza el MP3 original cuando el sitio lo ofrece, sin volver a codificarlo.
+- Si no hay MP3 directo, Oval descarga una pista de solo audio y la convierte a MP3.
+  Solo descarga el vídeo completo si no hay una pista de audio por separado. Evita descargar
+  vídeos que el sitio identifica como mudos. Esto se aplica también a cada elemento de una lista.
+
 ## [0.5.4] - 2026-11-09
 
 ### Added

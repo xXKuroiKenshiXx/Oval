@@ -60,6 +60,8 @@ Y además:
   archivos parciales.
 - **Descargas simultáneas**: elige cuántas a la vez (1 a 8). Los directos no ocupan hueco.
 - **Calidad**: MP4 hasta 4K o limitado a 1440p/1080p/720p/480p/360p, o MP3 a 320/192/128 kbps.
+- **MP3**: descarga el MP3 original si el sitio lo ofrece. Si no, convierte una pista de solo audio
+  sin descargar el vídeo. Solo usa el vídeo completo cuando es la única fuente de audio disponible.
 - **Ventana ovalada sin bordes** que puedes redimensionar desde el tirador de abajo a la derecha
   (doble clic en el nombre para volver al tamaño original). Fuera del óvalo los clics pasan a lo
   que haya detrás.
@@ -212,7 +214,7 @@ La extensión se empaqueta con `python extension/build.py`.
 
 Las pruebas de Rust (`cargo test --locked`) requieren FFmpeg en PATH e incluyen una compresión real.
 Con `yt-dlp==2026.08.19` instalado, `python -m unittest discover -s tests -p 'test_*.py'` verifica
-los extractores y la selección del perfil Liviano sin descargar videos. `node tests/test_urls.cjs`
+los extractores y la selección de formatos Liviano y MP3 sin descargar vídeos. `node tests/test_urls.cjs`
 comprueba enlaces. La prueba opcional `node tests/test_ui.cjs` requiere Playwright y Chromium
 (Playwright accesible como dependencia de Node o mediante `NODE_PATH`); usa IPC simulado para
 comprobar el selector, persistencia, cancelación, resultado, errores y ventanas pequeñas.

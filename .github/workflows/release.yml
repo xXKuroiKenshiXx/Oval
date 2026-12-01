@@ -140,6 +140,8 @@ jobs:
           path: dist/*
 
   android:
+    # Paused: releases ship Windows and Linux only for now.
+    if: ${{ false }}
     runs-on: ubuntu-latest
     env:
       KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
@@ -197,11 +199,8 @@ jobs:
           name: android
           path: dist/*
 
-  ios:
-    uses: ./.github/workflows/ios.yml
-
   publish:
-    needs: [windows, linux, flatpak, distros, android, ios]
+    needs: [windows, linux, flatpak, distros]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -224,7 +223,6 @@ jobs:
             "Oval_${version}_amd64.AppImage" "Oval_${version}_amd64.deb" \
             "Oval-${version}-1.x86_64.rpm" "Oval_${version}_x86_64.flatpak" \
             "oval-bin-${version}-1-x86_64.pkg.tar.zst" "oval-${version}_1.x86_64.xbps" \
-            "Oval_${version}_android.apk" "Oval_${version}_ios.ipa" \
             "Oval_${version}_extension-chromium.zip" "Oval_${version}_extension-firefox.zip"; do
             test -s "dist/$file" || { echo "Missing release asset: $file"; exit 1; }
           done

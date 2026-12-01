@@ -790,13 +790,15 @@ fn video_args(sort: String) -> Vec<String> {
 }
 
 #[cfg(not(target_os = "ios"))]
+/// Prefer native MP3, then another audio-only stream. Only fall back to a
+/// combined format that isn't known to be silent.
 fn audio_args(bitrate: Option<&str>) -> Vec<String> {
     let bitrate = bitrate.map_or_else(|| "0".into(), |k| format!("{k}K"));
     [
         "-o",
         "%(title).150B [%(id)s].%(ext)s",
         "-f",
-        "ba/b",
+        "ba[ext=mp3]/ba/b[acodec!=?none]",
         "-x",
         "--audio-format",
         "mp3",
