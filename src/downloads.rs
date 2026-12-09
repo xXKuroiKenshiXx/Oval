@@ -632,6 +632,7 @@ pub(crate) fn engine_url(url: &str) -> String {
 }
 
 /// yt-dlp does not know this page: look for the video in it and retry once.
+#[cfg(desktop)]
 async fn sniff_unsupported(app: &AppHandle, id: u64) {
     let page = queue(app).update(app, id, |j| {
         let unknown = j.status == Status::Error && j.error.as_deref() == Some(unsupported()) && !j.sniffed;

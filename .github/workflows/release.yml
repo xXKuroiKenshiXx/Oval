@@ -110,7 +110,7 @@ jobs:
           # inside the container fails, so build with what is installed.
           flatpak-builder --disable-updates --disable-rofiles-fuse --repo=repo --force-clean \
             build packaging/flatpak/io.github.xxkuroikenshixx.oval.yml
-          flatpak-builder --run build packaging/flatpak/io.github.xxkuroikenshixx.oval.yml oval --version
+          flatpak-builder --disable-rofiles-fuse --run build packaging/flatpak/io.github.xxkuroikenshixx.oval.yml oval --version
           mkdir dist
           flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
             repo "dist/OvalX-${VERSION#v}-x86_64.flatpak" io.github.xxkuroikenshixx.oval
@@ -215,7 +215,7 @@ jobs:
           usesh: true
           envs: VERSION
           copyback: true
-          prepare: pkg install -y rust pkgconf fontconfig libxkbcommon mesa-libs mesa-dri yt-dlp ffmpeg python3 xorg-vfbserver xauth
+          prepare: pkg install -y rust pkgconf fontconfig libxkbcommon mesa-libs mesa-dri yt-dlp ffmpeg python3 xorg-vfbserver xauth libX11 libXcursor libXrandr libXi
           run: |
             sh packaging/freebsd/build.sh "${VERSION#v}" dist
             pkg add dist/*.pkg

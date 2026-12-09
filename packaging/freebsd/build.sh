@@ -33,7 +33,11 @@ deps: {
   ffmpeg: {origin: "multimedia/ffmpeg", version: "0"},
   fontconfig: {origin: "x11-fonts/fontconfig", version: "0"},
   libxkbcommon: {origin: "x11/libxkbcommon", version: "0"},
-  mesa-libs: {origin: "graphics/mesa-libs", version: "0"}
+  mesa-libs: {origin: "graphics/mesa-libs", version: "0"},
+  libX11: {origin: "x11/libX11", version: "0"},
+  libXcursor: {origin: "x11/libXcursor", version: "0"},
+  libXrandr: {origin: "x11/libXrandr", version: "0"},
+  libXi: {origin: "x11/libXi", version: "0"}
 }
 MANIFEST
 (cd "$work/root" && find usr -type f | sed 's|^usr/local/||') > "$work/plist"
