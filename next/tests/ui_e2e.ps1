@@ -155,6 +155,14 @@ if ($Steps -contains 'resize') {
   [E2E]::SetWindowPos($h, [IntPtr](-1), $X0, $Y0, 700, 700, 0x40) | Out-Null; Start-Sleep -m 500
 }
 
+if ($Steps -contains 'sizes') {
+  foreach ($sz in @(@(460, 460), @(520, 900), @(1400, 560))) {
+    [E2E]::SetWindowPos($h, [IntPtr](-1), $X0, $Y0, $sz[0], $sz[1], 0x40) | Out-Null; Start-Sleep -m 900
+    Shot ("13-size-{0}x{1}" -f $sz[0], $sz[1]) $sz[0] $sz[1] | Out-Null
+  }
+  [E2E]::SetWindowPos($h, [IntPtr](-1), $X0, $Y0, 700, 700, 0x40) | Out-Null; Start-Sleep -m 500
+}
+
 if ($Steps -contains 'clickthrough') {
   function Owner($x, $y) { [E2E]::SetCursorPos($x, $y) | Out-Null; Start-Sleep -m 400
     $t = [E2E]::GetAncestor([E2E]::WindowFromPoint(([long]$y -shl 32) -bor $x), 2); if ($t -eq $h) { 'oval' } else { 'behind' } }
