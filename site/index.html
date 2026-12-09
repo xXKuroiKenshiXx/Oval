@@ -4,168 +4,186 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Oval X</title>
-  <meta name="description" content="Oval X descarga videos y audio de YouTube y mil sitios más. Nativo, liviano y con mejora por IA opcional.">
+  <meta name="description" content="Oval X descarga video, audio, canales y directos de YouTube y muchos sitios más. Nativo, en español e inglés.">
   <meta property="og:title" content="Oval X">
-  <meta property="og:description" content="Menos RAM, menos disco, más velocidad, más compatibilidad.">
+  <meta property="og:description" content="Descargá video, audio, canales y directos desde una ventana ovalada.">
   <meta property="og:image" content="icon.png">
   <link rel="icon" href="icon.png">
   <style>
-    :root {
-      --bg: #0e0f13;
-      --bg2: #17181f;
-      --line: #2a2c36;
-      --text: #ecedf2;
-      --text2: #a4a7b4;
-      --mint: #3ddc97;
-    }
+    :root { --bg: #0e0f13; --card: #17181f; --line: #2a2c36; --text: #ecedf2; --text2: #a4a7b4; --mint: #3ddc97; }
     * { box-sizing: border-box; margin: 0; }
-    html, body { height: 100%; }
+    [hidden] { display: none !important; }
     body {
-      background: radial-gradient(120% 90% at 50% 0%, #1d1f28 0%, var(--bg) 60%);
+      background: radial-gradient(90% 600px at 50% 0%, #1f2a2a 0%, var(--bg) 70%) var(--bg);
       color: var(--text);
-      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 48px 20px 32px;
-      gap: 28px;
+      font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     }
-    header { text-align: center; display: grid; justify-items: center; gap: 10px; }
-    header img { width: 92px; height: 92px; }
-    h1 { font-size: clamp(34px, 6vw, 52px); letter-spacing: .18em; font-weight: 600; }
-    h1 b { opacity: .5; font-weight: 600; }
-    .tag { color: var(--text2); font-size: 17px; }
-    .video {
-      width: min(880px, 100%);
-      aspect-ratio: 16 / 9;
-      border-radius: 28px;
-      overflow: hidden;
-      border: 1px solid var(--line);
-      background: var(--bg2);
-      box-shadow: 0 30px 80px #0008;
-    }
+    main { width: min(960px, 100% - 40px); margin: 0 auto; display: grid; gap: 72px; padding: 56px 0 32px; }
+    header, section { display: grid; gap: 18px; justify-items: center; text-align: center; }
+    header img { width: 104px; height: 104px; }
+    h1 { font-size: clamp(36px, 7vw, 60px); letter-spacing: .2em; font-weight: 600; }
+    h1 b { color: var(--mint); font-weight: 600; }
+    h2 { font-size: clamp(22px, 3.4vw, 30px); font-weight: 650; }
+    .sub { color: var(--text2); max-width: 56ch; }
+    .video { width: 100%; aspect-ratio: 16 / 9; border-radius: 32px; overflow: hidden; border: 1px solid var(--line); background: var(--card); }
     .video video { width: 100%; height: 100%; display: block; object-fit: cover; }
     .actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
     .btn {
-      display: inline-flex; align-items: center; gap: 10px;
-      padding: 14px 24px; border-radius: 999px;
-      font-weight: 700; font-size: 16px; text-decoration: none;
-      border: 1px solid var(--line); color: var(--text); background: var(--bg2);
-      transition: transform .15s ease, background .15s ease;
+      display: inline-flex; align-items: center; gap: 10px; padding: 14px 26px; border-radius: 999px;
+      font-weight: 700; text-decoration: none; border: 1px solid var(--line); color: var(--text); background: var(--card);
     }
-    .btn:hover { transform: translateY(-1px); background: #20222b; }
     .btn.primary { background: var(--mint); color: #08130e; border-color: transparent; }
-    .btn.primary:hover { background: #55e6a8; }
-    .btn svg { width: 20px; height: 20px; flex: none; }
-    .note { color: var(--text2); font-size: 13px; text-align: center; min-height: 20px; }
-    .note a { color: var(--text2); }
-    .facts { display: flex; flex-wrap: wrap; gap: 8px 22px; justify-content: center; color: var(--text2); font-size: 14px; }
-    .facts span::before { content: "• "; color: var(--mint); }
-    footer { margin-top: auto; color: #8b8e9b; font-size: 12px; }
+    .btn:hover { filter: brightness(1.12); }
+    .note { color: var(--text2); font-size: 13px; min-height: 20px; }
+    a { color: var(--mint); }
+    .grid { display: grid; gap: 14px; width: 100%; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 28px; padding: 22px; text-align: left; }
+    .card h3 { font-size: 16px; margin-bottom: 6px; }
+    .card p { color: var(--text2); font-size: 14px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .chips span { border: 1px solid var(--c); color: var(--text); background: color-mix(in srgb, var(--c) 16%, transparent); border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 700; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--card); border-radius: 24px; overflow: hidden; }
+    th, td { padding: 12px 16px; border-bottom: 1px solid var(--line); text-align: left; }
+    td:not(:first-child), th:not(:first-child) { text-align: center; width: 22%; }
+    th:last-child, td:last-child { color: var(--mint); }
+    footer { color: #8b8e9b; font-size: 12px; text-align: center; }
   </style>
 </head>
 <body>
+<main>
   <header>
-    <img src="icon.png" alt="" width="92" height="92">
+    <img src="icon.png" alt="" width="104" height="104">
     <h1>OVAL <b>X</b></h1>
-    <p class="tag">Descarga video y audio de YouTube y mil sitios más.</p>
+    <p class="sub" data-en="Video, audio, whole channels and live streams, from one round window.">Video, audio, canales enteros y directos, desde una ventana redonda.</p>
+    <div class="actions">
+      <a class="btn primary" id="download" href="https://github.com/xXKuroiKenshiXx/Oval/releases/latest" data-en="Download">Descargar</a>
+      <a class="btn" href="https://github.com/xXKuroiKenshiXx/Oval" data-en="Code on GitHub">Código en GitHub</a>
+    </div>
+    <p class="note" id="note"></p>
   </header>
 
-  <div class="video">
-    <video src="promo.mp4" poster="poster.jpg" controls playsinline preload="metadata"></video>
-  </div>
+  <section id="promo" hidden>
+    <div class="video"><video src="promo.mp4" poster="poster.jpg" controls playsinline preload="metadata"></video></div>
+  </section>
 
-  <div class="actions">
-    <a class="btn primary" id="download" href="https://github.com/xXKuroiKenshiXx/Oval/releases/latest">
-      <span id="os-icon"></span><span id="download-label">Descargar</span>
-    </a>
-    <a class="btn" href="https://github.com/xXKuroiKenshiXx/Oval">
-      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.6 22.4c.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.5 11.5 0 0 0 12 .5z"/></svg>
-      Código en GitHub
-    </a>
-  </div>
-  <p class="note" id="note"></p>
+  <section>
+    <h2 data-en="What is new">Qué trae de nuevo</h2>
+    <div class="grid">
+      <div class="card"><h3 data-en="Native, written in Rust">Nativa, escrita en Rust</h3><p data-en="No embedded browser: the window is drawn by the app itself.">Sin navegador incrustado: la ventana la dibuja la propia app.</p></div>
+      <div class="card"><h3 data-en="Pick what you want">Elegí lo que querés</h3><p data-en="Open a channel, search inside it and tick only the videos you need.">Abrí un canal, buscá adentro y marcá solo los videos que necesitás.</p></div>
+      <div class="card"><h3 data-en="Optional AI enhancement">Mejora con IA opcional</h3><p data-en="Upscaling and frame doubling with free tools, installed only if you agree.">Más resolución y más cuadros con herramientas libres, instaladas solo si aceptás.</p></div>
+      <div class="card"><h3 data-en="Pages nobody supports">Páginas que nadie soporta</h3><p data-en="On unknown sites it looks for the video inside the page. DRM-protected video cannot be downloaded.">En sitios desconocidos busca el video dentro de la página. Los videos con DRM no se pueden descargar.</p></div>
+      <div class="card"><h3 data-en="Spanish and English">Español e inglés</h3><p data-en="It follows your system language, and you can change it.">Sigue el idioma de tu sistema y podés cambiarlo.</p></div>
+      <div class="card"><h3 data-en="Oval, or square if you must">Óvalo, o cuadrada si insistís</h3><p data-en="There is a normal window for those who cannot stand a round one.">Hay ventana normal para quien no soporta una redonda.</p></div>
+    </div>
+  </section>
 
-  <div class="facts">
-    <span>Menos RAM</span><span>Menos disco</span><span>Más velocidad</span><span>Más compatibilidad</span><span>Mejora con IA opcional</span>
-  </div>
+  <section>
+    <h2 data-en="Platforms">Plataformas</h2>
+    <div class="chips">
+      <span style="--c:#ff4040">YouTube</span><span style="--c:#9146ff">Twitch</span><span style="--c:#53fc18">Kick</span><span style="--c:#25f4ee">TikTok</span><span style="--c:#e1306c">Instagram</span><span style="--c:#e7e9ea">X</span><span style="--c:#3b8bff">Facebook</span><span style="--c:#1ab7ea">Vimeo</span><span style="--c:#ef4056">Odysee</span><span style="--c:#fb7299">Bilibili</span><span style="--c:#14b8c8">Rutube</span><span style="--c:#3f8ae0">VK</span><span style="--c:#b8b8c0">Niconico</span><span style="--c:#fd4c5d">AcFun</span>
+    </div>
+    <p class="sub" data-en="And many more. Sites change often: some may ask for your own session, and private or protected videos may not be available.">Y muchas más. Los sitios cambian seguido: algunos piden tu propia sesión, y los videos privados o protegidos pueden no estar disponibles.</p>
+  </section>
 
-  <footer>Oval X · software libre (MIT)</footer>
+  <section>
+    <h2 data-en="Before and now">Antes y ahora</h2>
+    <table>
+      <thead><tr><th></th><th>Oval 0.5</th><th>Oval X</th></tr></thead>
+      <tbody>
+        <tr><td data-en="Interface">Interfaz</td><td data-en="Web view">Vista web</td><td data-en="Native">Nativa</td></tr>
+        <tr><td data-en="Search inside a channel">Buscar dentro de un canal</td><td>—</td><td>✓</td></tr>
+        <tr><td data-en="AI upscaling and frames">Más resolución y cuadros con IA</td><td>—</td><td>✓</td></tr>
+        <tr><td data-en="Unknown pages">Páginas desconocidas</td><td>—</td><td>✓</td></tr>
+        <tr><td data-en="English">Inglés</td><td>—</td><td>✓</td></tr>
+        <tr><td data-en="Self-update">Actualización automática</td><td>—</td><td>✓</td></tr>
+      </tbody>
+    </table>
+  </section>
 
-  <script>
-  (() => {
-    const REPO = "xXKuroiKenshiXx/Oval";
-    const ICONS = {
-      windows: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 4.5 10 3.4v7.9H2zM11 3.3 22 1.8v9.5H11zM2 12.4h8v7.9l-8-1.1zM11 12.4h11v9.5l-11-1.5z"/></svg>',
-      linux: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c-2.2 0-3.6 1.8-3.6 4.4 0 1.5.3 2.4-.6 3.8-1 1.5-3 3.6-3 6.6 0 .6.1 1.1.3 1.6-.8.4-1.4 1-1.4 1.6 0 1.1 1.7 1.5 3.4 1.9 1 .2 1.9.6 2.6.6.8 0 1.3-.4 1.6-.9h1.4c.3.5.8.9 1.6.9.7 0 1.6-.4 2.6-.6 1.7-.4 3.4-.8 3.4-1.9 0-.6-.6-1.2-1.4-1.6.2-.5.3-1 .3-1.6 0-3-2-5.1-3-6.6-.9-1.4-.6-2.3-.6-3.8C15.6 3.8 14.2 2 12 2zm-1.6 4a.9 1.1 0 1 1 0 2.2.9 1.1 0 0 1 0-2.2zm3.2 0a.9 1.1 0 1 1 0 2.2.9 1.1 0 0 1 0-2.2zM12 9.2c.9 0 2 .5 2 1s-1.1 1.2-2 1.2-2-.7-2-1.2 1.1-1 2-1z"/></svg>',
-      other: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M6 20h12"/></svg>'
-    };
+  <section>
+    <h2 data-en="The browser extension">La extensión del navegador</h2>
+    <p class="sub" data-en="A floating panel on the page you are watching. It downloads nothing by itself: it sends the order to Oval on the same computer, and opens Oval if it is closed.">Un panel flotante sobre la página que estás viendo. No descarga nada por su cuenta: le manda el pedido a Oval en la misma computadora, y la abre si está cerrada.</p>
+    <div class="grid">
+      <div class="card"><h3 data-en="Clips">Clips</h3><p data-en="Mark IN and OUT and download only that part.">Marcá IN y OUT y bajá solo ese tramo.</p></div>
+      <div class="card"><h3 data-en="Transcript and thumbnail">Transcripción y miniatura</h3><p data-en="As Markdown, text, SRT or VTT.">En Markdown, texto, SRT o VTT.</p></div>
+      <div class="card"><h3 data-en="Live on Twitch and Kick">Directos de Twitch y Kick</h3><p data-en="Save the last minutes, everything so far, or record from now.">Guardá los últimos minutos, todo lo emitido, o grabá desde ahora.</p></div>
+    </div>
+    <p class="sub"><a href="https://github.com/xXKuroiKenshiXx/Oval/tree/main/extension#readme" data-en="How to install it">Cómo instalarla</a> · Chrome, Edge, Brave, Opera, Firefox. <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd></p>
+  </section>
 
-    /** Which build fits this visitor, from what the browser says. */
-    function detect() {
-      const ua = navigator.userAgent;
-      const platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
-      if (/Android/i.test(ua)) return { os: "android" };
-      if (/iPhone|iPad|iPod/i.test(ua)) return { os: "ios" };
-      if (/Win/i.test(platform) || /Windows/i.test(ua)) return { os: "windows" };
-      if (/Mac/i.test(platform)) return { os: "mac" };
-      if (/Linux|X11|CrOS/i.test(platform + ua)) {
-        // Some browsers name the distribution in their user agent.
-        let distro = "linux";
-        if (/Ubuntu|Debian|Mint|Pop!?_?OS|elementary/i.test(ua)) distro = "debian";
-        else if (/Fedora|Red ?Hat|CentOS|openSUSE|SUSE/i.test(ua)) distro = "fedora";
-        else if (/Arch|Manjaro|EndeavourOS/i.test(ua)) distro = "arch";
-        return { os: "linux", distro };
-      }
-      return { os: "other" };
+  <section>
+    <p class="sub" data-en="Coming soon to as many platforms and official repositories as possible.">Pronto en la mayor cantidad posible de plataformas y repositorios oficiales.</p>
+    <footer data-en="Oval X · free software (MIT). Download only what you have the right to.">Oval X · software libre (MIT). Descargá solo aquello que tengas derecho a descargar.</footer>
+  </section>
+</main>
+
+<script>
+(() => {
+  const REPO = "xXKuroiKenshiXx/Oval";
+  const en = !/^es/i.test(navigator.language || "es");
+  if (en) {
+    document.documentElement.lang = "en";
+    for (const el of document.querySelectorAll("[data-en]")) el.textContent = el.dataset.en;
+  }
+
+  // The video shows only once there is one to play.
+  const video = document.querySelector("video");
+  video.addEventListener("loadedmetadata", () => { document.getElementById("promo").hidden = false; });
+  video.load();
+
+  /** Which build fits this visitor, from what the browser says. */
+  function detect() {
+    const ua = navigator.userAgent;
+    const platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
+    if (/Android/i.test(ua)) return { os: "android" };
+    if (/iPhone|iPad|iPod/i.test(ua)) return { os: "ios" };
+    if (/Win/i.test(platform) || /Windows/i.test(ua)) return { os: "windows" };
+    if (/Mac/i.test(platform)) return { os: "mac" };
+    if (/Linux|X11|CrOS/i.test(platform + ua)) {
+      // Some browsers name the distribution in their user agent.
+      let distro = "linux";
+      if (/Ubuntu|Debian|Mint|Pop!?_?OS|elementary/i.test(ua)) distro = "debian";
+      else if (/Fedora|Red ?Hat|CentOS|openSUSE|SUSE/i.test(ua)) distro = "fedora";
+      return { os: "linux", distro };
     }
+    return { os: "other" };
+  }
 
-    /** The release file to recommend, by order of preference. */
-    function pick(assets, d) {
-      const find = (re) => assets.find((a) => re.test(a.name));
-      if (d.os === "windows") return find(/windows.*x64.*\.exe$/i) || find(/\.exe$/i) || find(/\.msi$/i);
-      if (d.os === "linux") {
-        if (d.distro === "debian") return find(/amd64\.deb$/i) || find(/\.AppImage$/i);
-        if (d.distro === "fedora") return find(/x86_64\.rpm$/i) || find(/\.AppImage$/i);
-        return find(/\.AppImage$/i) || find(/\.flatpak$/i);
-      }
-      if (d.os === "android") return find(/\.apk$/i);
-      return null;
+  /** The release file to recommend, by order of preference. */
+  function pick(assets, d) {
+    const find = (re) => assets.find((a) => re.test(a.name));
+    if (d.os === "windows") return find(/windows.*x64.*\.exe$/i) || find(/\.exe$/i) || find(/\.msi$/i);
+    if (d.os === "linux") {
+      if (d.distro === "debian") return find(/amd64\.deb$/i) || find(/\.AppImage$/i);
+      if (d.distro === "fedora") return find(/x86_64\.rpm$/i) || find(/\.AppImage$/i);
+      return find(/\.AppImage$/i) || find(/\.flatpak$/i);
     }
+    if (d.os === "android") return find(/\.apk$/i);
+    return null;
+  }
 
-    const NAMES = { windows: "Windows", linux: "Linux", android: "Android" };
-    const KIND = (name) =>
-      /\.deb$/i.test(name) ? "paquete .deb" :
-      /\.rpm$/i.test(name) ? "paquete .rpm" :
-      /\.AppImage$/i.test(name) ? "AppImage, funciona en cualquier distribución" :
-      /\.exe$/i.test(name) ? "un solo archivo, sin instalador" :
-      /\.apk$/i.test(name) ? "APK" : "";
+  const NAMES = { windows: "Windows", linux: "Linux", android: "Android" };
+  const d = detect();
+  const btn = document.getElementById("download");
+  const note = document.getElementById("note");
+  if (NAMES[d.os]) btn.textContent = (en ? "Download for " : "Descargar para ") + NAMES[d.os];
+  if (d.os === "mac" || d.os === "ios") {
+    note.textContent = en ? "There is no Apple version yet." : "Todavía no hay versión para Apple.";
+  }
 
-    const d = detect();
-    const btn = document.getElementById("download");
-    const label = document.getElementById("download-label");
-    const note = document.getElementById("note");
-    document.getElementById("os-icon").innerHTML = ICONS[d.os] || ICONS.other;
-    if (NAMES[d.os]) label.textContent = "Descargar para " + NAMES[d.os];
-    if (d.os === "mac" || d.os === "ios") {
-      note.textContent = "Oval X todavía no tiene versión para Apple. Mirá todas las descargas en GitHub.";
-    }
-
-    fetch("https://api.github.com/repos/" + REPO + "/releases/latest")
-      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-      .then((rel) => {
-        const a = pick(rel.assets || [], d);
-        const v = (rel.tag_name || "").replace(/^v/, "");
-        if (a) {
-          btn.href = a.browser_download_url;
-          note.innerHTML = "Versión " + v + " · " + KIND(a.name) +
-            ' · <a href="' + rel.html_url + '">otras descargas</a>';
-        } else if (!note.textContent) {
-          note.innerHTML = 'Versión ' + v + ' · <a href="' + rel.html_url + '">ver todas las descargas</a>';
-        }
-      })
-      .catch(() => { /* the button already points to the releases page */ });
-  })();
-  </script>
+  fetch("https://api.github.com/repos/" + REPO + "/releases/latest")
+    .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+    .then((rel) => {
+      const a = pick(rel.assets || [], d);
+      if (a) btn.href = a.browser_download_url;
+      const link = document.createElement("a");
+      link.href = rel.html_url;
+      link.textContent = en ? "all downloads" : "todas las descargas";
+      note.append((note.textContent ? " " : "") + (en ? "Version " : "Versión ") + (rel.tag_name || "").replace(/^v/, "") + " · ", link);
+    })
+    .catch(() => { /* the button already points to the releases page */ });
+})();
+</script>
 </body>
 </html>
