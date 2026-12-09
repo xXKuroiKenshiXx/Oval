@@ -1,150 +1,171 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Oval · descargador de vídeos</title>
-  <meta name="description" content="Oval: un descargador de vídeos minimalista y redondo. Vídeos sueltos, canales enteros y directos en tiempo real. Windows, Linux y Android.">
-  <meta property="og:title" content="Oval">
-  <meta property="og:description" content="Pega un enlace. Descarga. Listo.">
+  <title>Oval X</title>
+  <meta name="description" content="Oval X descarga videos y audio de YouTube y mil sitios más. Nativo, liviano y con mejora por IA opcional.">
+  <meta property="og:title" content="Oval X">
+  <meta property="og:description" content="Menos RAM, menos disco, más velocidad, más compatibilidad.">
   <meta property="og:image" content="icon.png">
   <link rel="icon" href="icon.png">
-  <link rel="stylesheet" href="site.css">
+  <style>
+    :root {
+      --bg: #0e0f13;
+      --bg2: #17181f;
+      --line: #2a2c36;
+      --text: #ecedf2;
+      --text2: #a4a7b4;
+      --mint: #3ddc97;
+    }
+    * { box-sizing: border-box; margin: 0; }
+    html, body { height: 100%; }
+    body {
+      background: radial-gradient(120% 90% at 50% 0%, #1d1f28 0%, var(--bg) 60%);
+      color: var(--text);
+      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 48px 20px 32px;
+      gap: 28px;
+    }
+    header { text-align: center; display: grid; justify-items: center; gap: 10px; }
+    header img { width: 92px; height: 92px; }
+    h1 { font-size: clamp(34px, 6vw, 52px); letter-spacing: .18em; font-weight: 600; }
+    h1 b { opacity: .5; font-weight: 600; }
+    .tag { color: var(--text2); font-size: 17px; }
+    .video {
+      width: min(880px, 100%);
+      aspect-ratio: 16 / 9;
+      border-radius: 28px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      background: var(--bg2);
+      box-shadow: 0 30px 80px #0008;
+    }
+    .video video { width: 100%; height: 100%; display: block; object-fit: cover; }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 10px;
+      padding: 14px 24px; border-radius: 999px;
+      font-weight: 700; font-size: 16px; text-decoration: none;
+      border: 1px solid var(--line); color: var(--text); background: var(--bg2);
+      transition: transform .15s ease, background .15s ease;
+    }
+    .btn:hover { transform: translateY(-1px); background: #20222b; }
+    .btn.primary { background: var(--mint); color: #08130e; border-color: transparent; }
+    .btn.primary:hover { background: #55e6a8; }
+    .btn svg { width: 20px; height: 20px; flex: none; }
+    .note { color: var(--text2); font-size: 13px; text-align: center; min-height: 20px; }
+    .note a { color: var(--text2); }
+    .facts { display: flex; flex-wrap: wrap; gap: 8px 22px; justify-content: center; color: var(--text2); font-size: 14px; }
+    .facts span::before { content: "• "; color: var(--mint); }
+    footer { margin-top: auto; color: #8b8e9b; font-size: 12px; }
+  </style>
 </head>
 <body>
-  <header class="hero">
-    <div class="glow" aria-hidden="true"></div>
-    <img class="logo" src="icon.png" width="112" height="112" alt="">
-    <h1>o v a l</h1>
-    <p class="tagline">Pega un enlace. Descarga. Listo.</p>
-    <p class="lead">
-      Un descargador de vídeos minimalista y redondo. Vídeos sueltos, canales enteros y
-      directos en tiempo real, sin ventanas que te pregunten nada.
-    </p>
-    <div class="cta-row">
-      <a class="btn primary" id="primary-download" href="https://github.com/xXKuroiKenshiXx/Oval/releases/latest">
-        <svg viewBox="0 0 24 24"><path d="M12 5v11M7 11.5l5 5 5-5M7 20h10"/></svg>
-        <span>Descargar</span>
-      </a>
-      <a class="btn ghost" href="https://github.com/xXKuroiKenshiXx/Oval">
-        <svg viewBox="0 0 24 24"><path d="M9 19c-4 1.5-4-2-6-2.5M15 21v-3.5a3 3 0 0 0-.9-2.4c3-.3 6-1.5 6-6.6a5.2 5.2 0 0 0-1.4-3.6 4.8 4.8 0 0 0-.1-3.6s-1.1-.3-3.7 1.4a12.7 12.7 0 0 0-6.6 0C5.7 1.1 4.6 1.4 4.6 1.4a4.8 4.8 0 0 0-.1 3.6A5.2 5.2 0 0 0 3 8.6c0 5 3 6.3 6 6.6a3 3 0 0 0-.9 2.3V21"/></svg>
-        <span>Código en GitHub</span>
-      </a>
-    </div>
-    <p class="platforms">Windows · Linux · Android · gratis y de código abierto</p>
+  <header>
+    <img src="icon.png" alt="" width="92" height="92">
+    <h1>OVAL <b>X</b></h1>
+    <p class="tag">Descarga video y audio de YouTube y mil sitios más.</p>
   </header>
 
-  <main>
-    <section class="video">
-      <h2 class="eyebrow">En acción</h2>
-      <video src="demo.mp4" poster="poster.jpg" autoplay muted loop playsinline preload="metadata"
-             aria-label="Grabación de Oval descargando vídeos, un canal y un directo"></video>
-      <p class="caption">Grabación real de la app · películas abiertas de la Blender Foundation (CC BY) y directo de la NASA</p>
-    </section>
+  <div class="video">
+    <video src="promo.mp4" poster="poster.jpg" controls playsinline preload="metadata"></video>
+  </div>
 
-    <section class="try" id="demo">
-      <div class="try-head">
-        <span class="badge"><i aria-hidden="true"></i>Demo interactiva</span>
-        <h2>Pruébala aquí mismo</h2>
-        <p>Es la interfaz de Oval funcionando en tu navegador, con vídeos de ejemplo. Toca un paso o úsala directamente.</p>
-      </div>
-      <div class="stage">
-        <div class="try-frame">
-          <iframe src="demo/" title="Demo interactiva de Oval" loading="lazy"></iframe>
-        </div>
-        <div class="steps" role="group" aria-label="Recorrido por la demo">
-          <button type="button" data-step="link"><b>1</b>Pegar un enlace</button>
-          <button type="button" data-step="channel"><b>2</b>Elegir de un canal</button>
-          <button type="button" data-step="live"><b>3</b>Grabar un directo</button>
-        </div>
-      </div>
-    </section>
+  <div class="actions">
+    <a class="btn primary" id="download" href="https://github.com/xXKuroiKenshiXx/Oval/releases/latest">
+      <span id="os-icon"></span><span id="download-label">Descargar</span>
+    </a>
+    <a class="btn" href="https://github.com/xXKuroiKenshiXx/Oval">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.6 22.4c.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.5 11.5 0 0 0 12 .5z"/></svg>
+      Código en GitHub
+    </a>
+  </div>
+  <p class="note" id="note"></p>
 
-    <section class="features">
-      <article>
-        <h3>Enlace</h3>
-        <p>YouTube, X, Instagram, TikTok, Twitch, Vimeo y más de mil sitios. MP4 hasta 4K o MP3.</p>
-      </article>
-      <article>
-        <h3>Canal</h3>
-        <p>Una cuenta entera de una vez. Busca por título, toca lo que no quieras y lo que ya tienes sale en amarillo.</p>
-      </article>
-      <article>
-        <h3>Directo</h3>
-        <p>Graba Twitch, Kick, YouTube o TikTok en tiempo real. Detén cuando quieras y queda guardado.</p>
-      </article>
-      <article>
-        <h3>Sin preguntas</h3>
-        <p>Todo va directo a Descargas/Oval. Sin diálogos, sin pasos de más.</p>
-      </article>
-      <article>
-        <h3>Rápido y a la vez</h3>
-        <p>Fragmentos en paralelo, tiempo restante en vivo, pausa y varias descargas simultáneas.</p>
-      </article>
-      <article>
-        <h3>Siempre al día</h3>
-        <p>El motor (yt-dlp) se actualiza solo, porque los sitios cambian cada semana.</p>
-      </article>
-    </section>
+  <div class="facts">
+    <span>Menos RAM</span><span>Menos disco</span><span>Más velocidad</span><span>Más compatibilidad</span><span>Mejora con IA opcional</span>
+  </div>
 
-    <section class="downloads" id="downloads">
-      <h2>Descargas</h2>
-      <div class="dl-grid">
-        <a class="dl" data-kind="windows" href="https://github.com/xXKuroiKenshiXx/Oval/releases/latest">
-          <strong>Windows</strong><span>Instalador · 10 y 11</span>
-        </a>
-        <a class="dl" data-kind="portable" href="https://github.com/xXKuroiKenshiXx/Oval/releases/latest">
-          <strong>Windows portable</strong><span>Un solo .exe, sin instalar</span>
-        </a>
-        <a class="dl" data-kind="appimage" href="https://github.com/xXKuroiKenshiXx/Oval/releases/latest">
-          <strong>Linux</strong><span>AppImage · cualquier distro</span>
-        </a>
-        <a class="dl" data-kind="flatpak" href="https://github.com/xXKuroiKenshiXx/Oval/releases/latest">
-          <strong>Flatpak</strong><span>Cualquier distro con Flatpak</span>
-        </a>
-        <a class="dl" data-kind="deb" href="https://github.com/xXKuroiKenshiXx/Oval/releases/latest">
-          <strong>Debian / Ubuntu</strong><span>Paquete .deb · Mint, Pop!_OS</span>
-        </a>
-        <a class="dl" data-kind="rpm" href="https://github.com/xXKuroiKenshiXx/Oval/releases/latest">
-          <strong>Fedora / openSUSE</strong><span>Paquete .rpm</span>
-        </a>
-        <a class="dl" data-kind="arch" href="https://github.com/xXKuroiKenshiXx/Oval/releases/latest">
-          <strong>Arch Linux</strong><span>Paquete pacman · Manjaro, EndeavourOS</span>
-        </a>
-        <a class="dl" data-kind="void" href="https://github.com/xXKuroiKenshiXx/Oval/releases/latest">
-          <strong>Void Linux</strong><span>Paquete .xbps</span>
-        </a>
-        <a class="dl" data-kind="apk" href="https://github.com/xXKuroiKenshiXx/Oval/releases/latest">
-          <strong>Android</strong><span>APK · Android 7 o superior</span>
-        </a>
-      </div>
-      <p class="release" id="release-note">Todas las versiones en <a href="https://github.com/xXKuroiKenshiXx/Oval/releases">GitHub Releases</a>.</p>
-    </section>
+  <footer>Oval X · software libre (MIT)</footer>
 
-    <section class="faq">
-      <h2>Preguntas</h2>
-      <details>
-        <summary>¿Dónde se guardan los vídeos?</summary>
-        <p>En la carpeta Descargas/Oval. En Windows y Linux puedes cambiarla con el lápiz junto a la carpeta.</p>
-      </details>
-      <details>
-        <summary>YouTube me dice que confirme que no soy un bot</summary>
-        <p>YouTube frena las conexiones que descargan mucho en poco tiempo. Espera unos minutos y reintenta.</p>
-      </details>
-      <details>
-        <summary>¿Es gratis?</summary>
-        <p>Sí, y el código es abierto (licencia MIT). Descarga solo contenido que tengas derecho a guardar.</p>
-      </details>
-    </section>
-  </main>
+  <script>
+  (() => {
+    const REPO = "xXKuroiKenshiXx/Oval";
+    const ICONS = {
+      windows: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 4.5 10 3.4v7.9H2zM11 3.3 22 1.8v9.5H11zM2 12.4h8v7.9l-8-1.1zM11 12.4h11v9.5l-11-1.5z"/></svg>',
+      linux: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c-2.2 0-3.6 1.8-3.6 4.4 0 1.5.3 2.4-.6 3.8-1 1.5-3 3.6-3 6.6 0 .6.1 1.1.3 1.6-.8.4-1.4 1-1.4 1.6 0 1.1 1.7 1.5 3.4 1.9 1 .2 1.9.6 2.6.6.8 0 1.3-.4 1.6-.9h1.4c.3.5.8.9 1.6.9.7 0 1.6-.4 2.6-.6 1.7-.4 3.4-.8 3.4-1.9 0-.6-.6-1.2-1.4-1.6.2-.5.3-1 .3-1.6 0-3-2-5.1-3-6.6-.9-1.4-.6-2.3-.6-3.8C15.6 3.8 14.2 2 12 2zm-1.6 4a.9 1.1 0 1 1 0 2.2.9 1.1 0 0 1 0-2.2zm3.2 0a.9 1.1 0 1 1 0 2.2.9 1.1 0 0 1 0-2.2zM12 9.2c.9 0 2 .5 2 1s-1.1 1.2-2 1.2-2-.7-2-1.2 1.1-1 2-1z"/></svg>',
+      other: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M6 20h12"/></svg>'
+    };
 
-  <footer>
-    <span>Oval · MIT</span>
-    <a href="https://github.com/xXKuroiKenshiXx/Oval">GitHub</a>
-    <a href="https://github.com/yt-dlp/yt-dlp">Hecho con yt-dlp</a>
-  </footer>
+    /** Which build fits this visitor, from what the browser says. */
+    function detect() {
+      const ua = navigator.userAgent;
+      const platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
+      if (/Android/i.test(ua)) return { os: "android" };
+      if (/iPhone|iPad|iPod/i.test(ua)) return { os: "ios" };
+      if (/Win/i.test(platform) || /Windows/i.test(ua)) return { os: "windows" };
+      if (/Mac/i.test(platform)) return { os: "mac" };
+      if (/Linux|X11|CrOS/i.test(platform + ua)) {
+        // Some browsers name the distribution in their user agent.
+        let distro = "linux";
+        if (/Ubuntu|Debian|Mint|Pop!?_?OS|elementary/i.test(ua)) distro = "debian";
+        else if (/Fedora|Red ?Hat|CentOS|openSUSE|SUSE/i.test(ua)) distro = "fedora";
+        else if (/Arch|Manjaro|EndeavourOS/i.test(ua)) distro = "arch";
+        return { os: "linux", distro };
+      }
+      return { os: "other" };
+    }
 
-  <script src="site.js"></script>
-  <script src="tour.js"></script>
+    /** The release file to recommend, by order of preference. */
+    function pick(assets, d) {
+      const find = (re) => assets.find((a) => re.test(a.name));
+      if (d.os === "windows") return find(/windows.*x64.*\.exe$/i) || find(/\.exe$/i) || find(/\.msi$/i);
+      if (d.os === "linux") {
+        if (d.distro === "debian") return find(/amd64\.deb$/i) || find(/\.AppImage$/i);
+        if (d.distro === "fedora") return find(/x86_64\.rpm$/i) || find(/\.AppImage$/i);
+        return find(/\.AppImage$/i) || find(/\.flatpak$/i);
+      }
+      if (d.os === "android") return find(/\.apk$/i);
+      return null;
+    }
+
+    const NAMES = { windows: "Windows", linux: "Linux", android: "Android" };
+    const KIND = (name) =>
+      /\.deb$/i.test(name) ? "paquete .deb" :
+      /\.rpm$/i.test(name) ? "paquete .rpm" :
+      /\.AppImage$/i.test(name) ? "AppImage, funciona en cualquier distribución" :
+      /\.exe$/i.test(name) ? "un solo archivo, sin instalador" :
+      /\.apk$/i.test(name) ? "APK" : "";
+
+    const d = detect();
+    const btn = document.getElementById("download");
+    const label = document.getElementById("download-label");
+    const note = document.getElementById("note");
+    document.getElementById("os-icon").innerHTML = ICONS[d.os] || ICONS.other;
+    if (NAMES[d.os]) label.textContent = "Descargar para " + NAMES[d.os];
+    if (d.os === "mac" || d.os === "ios") {
+      note.textContent = "Oval X todavía no tiene versión para Apple. Mirá todas las descargas en GitHub.";
+    }
+
+    fetch("https://api.github.com/repos/" + REPO + "/releases/latest")
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then((rel) => {
+        const a = pick(rel.assets || [], d);
+        const v = (rel.tag_name || "").replace(/^v/, "");
+        if (a) {
+          btn.href = a.browser_download_url;
+          note.innerHTML = "Versión " + v + " · " + KIND(a.name) +
+            ' · <a href="' + rel.html_url + '">otras descargas</a>';
+        } else if (!note.textContent) {
+          note.innerHTML = 'Versión ' + v + ' · <a href="' + rel.html_url + '">ver todas las descargas</a>';
+        }
+      })
+      .catch(() => { /* the button already points to the releases page */ });
+  })();
+  </script>
 </body>
 </html>
