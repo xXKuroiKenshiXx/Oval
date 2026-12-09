@@ -25,6 +25,18 @@
   contenido: películas abiertas de la <a href="https://studio.blender.org">Blender Foundation</a> (CC BY) y directo de la NASA</sub>
 </p>
 
+## Oval X (en desarrollo)
+
+La próxima edición, nativa y escrita en Rust. Todavía no está publicada.
+
+**Para una próxima versión** se intentará añadir lo que ahora no anda o no está verificado:
+
+- Dailymotion, Rumble, Youku, Huya y Douyu (fallaron en las pruebas).
+- Canales de PeerTube y Bilibili, y perfiles de Instagram sin cuenta.
+- Versiones para Apple y paquetes en más repositorios oficiales.
+
+Los videos protegidos con DRM no se van a soportar.
+
 ## Qué hace
 
 Tres pestañas, una para cada caso:
