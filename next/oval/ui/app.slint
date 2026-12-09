@@ -42,6 +42,11 @@ global Ease {
 // ---------------------------------------------------------------- icons
 
 // One stroked SVG path from the original markup (viewBox 0 0 24 24).
+// Interface language, set from Rust.
+export global L {
+    in property <bool> en;
+}
+
 component Icon inherits Path {
     in property <length> size: 19 * UI.u;
     in property <float> weight: 1.8;
@@ -892,7 +897,7 @@ export component AppWindow inherits Window {
     in property <[JobView]> link-jobs;
     in property <[JobView]> live-jobs;
     in property <bool> engine-ready: true;
-    in property <string> engine-message: "Preparando motor";
+    in property <string> engine-message: (L.en ? "Preparing engine" : "Preparando motor");
     in property <float> engine-progress: -1;
     in property <int> concurrency: 3;
     in property <string> folder-name: "Oval";
@@ -904,9 +909,6 @@ export component AppWindow inherits Window {
     in property <string> q-live: "Máx";
     in property <string> q-track: "Auto";
     in property <bool> show-track;
-    in property <string> compress-label: "Reducir video";
-    in property <bool> compress-busy;
-    in property <string> compress-status;
     in-out property <string> link-text;
     in-out property <string> channel-text;
     in-out property <string> live-text;
@@ -925,7 +927,7 @@ export component AppWindow inherits Window {
     in property <string> count-lead;
     in property <string> count-rest;
     in property <int> selected;
-    in property <string> search-placeholder: "Buscar en el canal";
+    in property <string> search-placeholder: (L.en ? "Search" : "Buscar");
     // menu
     in property <[MenuItem]> menu-items;
     in property <string> menu-title;
@@ -980,7 +982,6 @@ export component AppWindow inherits Window {
     callback clear-finished();
     callback less();
     callback more();
-    callback compress();
     callback escape();
     public function focus-tab-input() {
         if tab == "link" { link-pill.focus-input(); }
@@ -1138,7 +1139,7 @@ export component AppWindow inherits Window {
                     drop-shadow-offset-y: 1 * UI.u;
                     drop-shadow-color: #00000040;
                 }
-                for t[i] in [{key: "link", label: "Enlace"}, {key: "channel", label: "Canal"}, {key: "live", label: "Directo"}]: Rectangle {
+                for t[i] in [{key: "link", label: (L.en ? "Link" : "Enlace")}, {key: "channel", label: (L.en ? "Channel" : "Canal")}, {key: "live", label: (L.en ? "Live" : "Directo")}]: Rectangle {
                     x: 3 * UI.u + i * cell;
                     y: 3 * UI.u;
                     width: cell;
@@ -1168,7 +1169,7 @@ export component AppWindow inherits Window {
                     y: 136 * UI.u + parent.dy;
                     icon: Icons.paste;
                     icon-button: true;
-                    placeholder: "Pega un enlace y descarga";
+                    placeholder: (L.en ? "Paste a link and download" : "Pega un enlace y descarga");
                     go-icon: Icons.down;
                     text <=> root.link-text;
                     shake-tick: root.shake-link;
@@ -1193,37 +1194,22 @@ export component AppWindow inherits Window {
                     if mode == "video": QChip { label: q-fps; open: menu-open && menu-ctx == "fps"; clicked => { root.open-menu("fps"); } }
                     if show-track: QChip { label: q-track; open: menu-open && menu-ctx == "track"; clicked => { root.open-menu("track"); } }
                 }
-                HorizontalLayout {
+                if size-hint != "" && mode == "video": Text {
                     y: 244 * UI.u + parent.dy;
                     height: 32 * UI.u;
-                    x: (parent.width - self.preferred-width) / 2;
-                    width: self.preferred-width;
-                    spacing: 12 * UI.u;
-                    Chip { label: compress-label; enabled: !compress-busy; clicked => { root.compress(); } }
-                    if size-hint != "" && mode == "video": Text {
-                        vertical-alignment: center;
-                        text: size-hint;
-                        font-size: 11.5 * UI.u;
-                        color: Theme.text3;
-                    }
-                }
-                if compress-status != "": Text {
-                    y: 282 * UI.u + parent.dy;
-                    x: (parent.width - self.width) / 2;
-                    width: 370 * UI.u;
-                    height: 34 * UI.u;
-                    text: compress-status;
-                    wrap: word-wrap;
+                    width: parent.width;
                     horizontal-alignment: center;
-                    font-size: 11 * UI.u;
-                    color: Theme.text2;
+                    vertical-alignment: center;
+                    text: size-hint;
+                    font-size: 11.5 * UI.u;
+                    color: Theme.text3;
                 }
                 Queue {
                     x: (parent.width - self.width) / 2;
-                    y: (compress-status != "" ? 334 : 286) * UI.u + parent.dy;
-                    height: (compress-status != "" ? 168 : 216) * UI.u;
+                    y: 286 * UI.u + parent.dy;
+                    height: 216 * UI.u;
                     jobs: link-jobs;
-                    empty-text: "YouTube · Twitch · X · Instagram · TikTok · Facebook · y mil más";
+                    empty-text: (L.en ? "YouTube · Twitch · X · Instagram · TikTok · Facebook · and more" : "YouTube · Twitch · X · Instagram · TikTok · Facebook · y mil más");
                     engine-ready: root.engine-ready;
                     engine-message: root.engine-message;
                     engine-progress: root.engine-progress;
@@ -1246,7 +1232,7 @@ export component AppWindow inherits Window {
                     x: (parent.width - self.width) / 2;
                     y: 136 * UI.u + parent.dy;
                     icon: Icons.grid;
-                    placeholder: "Canal, perfil o playlist (YouTube, Instagram, Kick, Twitch…)";
+                    placeholder: (L.en ? "Channel, profile or playlist link" : "Enlace de canal, perfil o playlist");
                     go-icon: Icons.search;
                     busy: channel-loading;
                     text <=> root.channel-text;
@@ -1276,7 +1262,7 @@ export component AppWindow inherits Window {
                         }
                         // .csearch
                         Rectangle {
-                            width: 196 * UI.u;
+                            width: (L.en ? 196 : 168) * UI.u; // Spanish tabs are wider
                             height: 30 * UI.u;
                             border-radius: self.height / 2;
                             background: search.has-focus ? #7d73ff3d : Theme.violet;
@@ -1346,8 +1332,8 @@ export component AppWindow inherits Window {
                         }
                         SegBox {
                             height: 30 * UI.u;
-                            SegButton { small: true; label: "Todos"; clicked => { root.select-all(); } }
-                            SegButton { small: true; label: "Ninguno"; clicked => { root.select-none(); } }
+                            SegButton { small: true; label: (L.en ? "All" : "Todos"); clicked => { root.select-all(); } }
+                            SegButton { small: true; label: (L.en ? "None" : "Ninguno"); clicked => { root.select-none(); } }
                         }
                     }
                 }
@@ -1365,7 +1351,7 @@ export component AppWindow inherits Window {
                         height: parent.height;
                         horizontal-alignment: center;
                         vertical-alignment: center;
-                        text: channel-loading ? "Buscando vídeos…" : "Carga una cuenta y toca los videos que quieras descargar.";
+                        text: channel-loading ? (L.en ? "Looking for videos…" : "Buscando vídeos…") : (L.en ? "Load an account and tap the videos you want." : "Carga una cuenta y toca los videos que quieras descargar.");
                         font-size: 12.5 * UI.u;
                         color: Theme.text3;
                     }
@@ -1436,7 +1422,7 @@ export component AppWindow inherits Window {
                             }
                             ct := Text {
                                 vertical-alignment: center;
-                                text: selected == 0 ? "Elige videos" : "Descargar " + selected;
+                                text: selected == 0 ? (L.en ? "Pick videos" : "Elige videos") : (L.en ? "Download " : "Descargar ") + selected;
                                 font-size: 13 * UI.u;
                                 font-weight: 700;
                                 color: Theme.mint-ink;
@@ -1464,7 +1450,7 @@ export component AppWindow inherits Window {
                     y: 136 * UI.u + parent.dy;
                     icon: Icons.live;
                     icon-red: true;
-                    placeholder: "Directo de Twitch, Kick, YouTube, TikTok…";
+                    placeholder: (L.en ? "Twitch, Kick, YouTube or TikTok stream…" : "Directo de Twitch, Kick, YouTube, TikTok…");
                     rec: true;
                     accent: root.live-name == "" ? Theme.red : root.live-color;
                     accent-ink: root.live-name == "Kick" || root.live-name == "TikTok" || root.live-name == "X" ? #0b1512 : #fff;
@@ -1482,7 +1468,7 @@ export component AppWindow inherits Window {
                     QChip { label: q-live; open: menu-open && menu-ctx == "live"; clicked => { root.open-menu("live"); } }
                     if root.live-name == "": Text {
                         vertical-alignment: center;
-                        text: "Se guarda en MP4 al detener";
+                        text: (L.en ? "Saved as MP4 when you stop" : "Se guarda en MP4 al detener");
                         font-size: 11.5 * UI.u;
                         color: Theme.text3;
                     }
@@ -1517,7 +1503,7 @@ export component AppWindow inherits Window {
                     y: 246 * UI.u + parent.dy;
                     height: 254 * UI.u;
                     jobs: live-jobs;
-                    empty-text: "Graba en tiempo real. Detén cuando quieras y queda guardado.";
+                    empty-text: (L.en ? "Records in real time. Stop whenever you like and it is saved." : "Graba en tiempo real. Detén cuando quieras y queda guardado.");
                     engine-ready: root.engine-ready;
                     engine-message: root.engine-message;
                     engine-progress: root.engine-progress;
@@ -1541,20 +1527,21 @@ export component AppWindow inherits Window {
                 // .split: folder + pencil
                 Rectangle {
                     height: 32 * UI.u;
-                    width: fl.preferred-width + 26 * UI.u + 3 * UI.u;
+                    width: stepper.width;
                     border-radius: self.height / 2;
                     background: Theme.surface;
                     border-width: 1px;
                     border-color: Theme.line;
                     HorizontalLayout {
                         fl := Rectangle {
-                            width: min(190 * UI.u, fn.preferred-width + 15 * UI.u + 8 * UI.u + 21 * UI.u);
+                            width: parent.width - 29 * UI.u;
                             border-radius: self.height / 2;
                             background: fa.has-hover ? Theme.surface3 : transparent;
                             HorizontalLayout {
-                                padding-left: 11 * UI.u;
-                                padding-right: 10 * UI.u;
-                                spacing: 8 * UI.u;
+                                alignment: center;
+                                padding-left: 8 * UI.u;
+                                padding-right: 4 * UI.u;
+                                spacing: 7 * UI.u;
                                 Icon {
                                     y: (parent.height - self.height) / 2;
                                     size: 15 * UI.u;
@@ -1583,16 +1570,6 @@ export component AppWindow inherits Window {
                         }
                     }
                 }
-                if has-done: Rectangle {
-                    width: 32 * UI.u;
-                    height: 32 * UI.u;
-                    border-radius: self.width / 2;
-                    background: ca.has-hover ? Theme.surface3 : Theme.surface;
-                    border-width: 1px;
-                    border-color: Theme.line;
-                    Icon { size: 15 * UI.u; commands: Icons.clear; color: ca.has-hover ? Theme.text : Theme.text2; }
-                    ca := Hover { clicked => { root.clear-finished(); } }
-                }
                 // settings, between the folder and the stepper
                 Rectangle {
                     width: 32 * UI.u;
@@ -1605,7 +1582,7 @@ export component AppWindow inherits Window {
                     gear-a := Hover { clicked => { root.open-settings(); } }
                 }
                 // .stepper
-                Rectangle {
+                stepper := Rectangle {
                     height: 32 * UI.u;
                     width: sl.preferred-width;
                     border-radius: self.height / 2;
@@ -1641,13 +1618,27 @@ export component AppWindow inherits Window {
                         }
                         Text {
                             vertical-alignment: center;
-                            text: "a la vez";
+                            text: (L.en ? "at once" : "a la vez");
                             font-size: 11.5 * UI.u;
                             color: Theme.text3;
                         }
                         Rectangle { width: 10 * UI.u; }
                     }
                 }
+            }
+
+            // clear finished downloads
+            if has-done && tab != "channel": Rectangle {
+                x: (parent.width - self.width) / 2;
+                y: 672 * UI.u - 60 * UI.u - 32 * UI.u - 40 * UI.u;
+                width: 32 * UI.u;
+                height: 32 * UI.u;
+                border-radius: self.width / 2;
+                background: ca.has-hover ? Theme.surface3 : Theme.surface;
+                border-width: 1px;
+                border-color: Theme.line;
+                Icon { size: 15 * UI.u; commands: Icons.clear; color: ca.has-hover ? Theme.text : Theme.text2; }
+                ca := Hover { clicked => { root.clear-finished(); } }
             }
 
             // .version
@@ -1883,13 +1874,13 @@ export component AppWindow inherits Window {
                             SegBox {
                                 y: (parent.height - self.height) / 2;
                                 height: 30 * UI.u;
-                                SegButton { small: true; label: "Alto"; on: !root.saver; clicked => { root.menu-pick("br:best"); } }
-                                SegButton { small: true; label: "Bajo"; on: root.saver; clicked => { root.menu-pick("br:saver"); } }
+                                SegButton { small: true; label: (L.en ? "High" : "Alto"); on: !root.saver; clicked => { root.menu-pick("br:best"); } }
+                                SegButton { small: true; label: (L.en ? "Low" : "Bajo"); on: root.saver; clicked => { root.menu-pick("br:saver"); } }
                             }
                         }
                     }
                     for m in menu-items: Rectangle {
-                        height: (m.value == "light" ? 44 : 32) * UI.u;
+                        height: (m.note != "" ? 42 : 32) * UI.u;
                         border-radius: 16 * UI.u;
                         background: mi.has-hover ? Theme.surface2 : transparent;
                         HorizontalLayout {
@@ -1913,16 +1904,10 @@ export component AppWindow inherits Window {
                                         y: (parent.height - self.height) / 2;
                                         border-radius: self.height / 2;
                                         background: Theme.mint.with-alpha(0.18);
-                                        Text { text: "IA"; font-size: 9 * UI.u; font-weight: 800; color: Theme.mint; }
-                                    }                                    if m.note != "" && m.value != "light": Text {
-                                        vertical-alignment: center;
-                                        text: m.note;
-                                        font-size: 10.5 * UI.u;
-                                        font-weight: 600;
-                                        color: Theme.text3;
+                                        Text { text: L.en ? "AI" : "IA"; font-size: 9 * UI.u; font-weight: 800; color: Theme.mint; }
                                     }
                                 }
-                                if m.value == "light": Text {
+                                if m.note != "": Text {
                                     text: m.note;
                                     font-size: 10 * UI.u;
                                     font-weight: 600;
@@ -1955,7 +1940,7 @@ export component AppWindow inherits Window {
                         if fi.text == "": Text {
                             x: 14 * UI.u;
                             vertical-alignment: center;
-                            text: "Menos FPS: escribe un número y Enter";
+                            text: (L.en ? "Fewer FPS: type a number, Enter" : "Menos FPS: escribe un número y Enter");
                             font-size: 11.5 * UI.u;
                             color: Theme.text3;
                         }

@@ -376,11 +376,11 @@ impl Queue {
             let job = jobs
                 .iter()
                 .find(|j| j.id == id && j.status == Status::Done)
-                .ok_or("La descarga ya no está en la lista")?;
+                .ok_or(tl!("La descarga ya no está en la lista", "That download is no longer in the list"))?;
             job.path.clone().map(PathBuf::from)
         };
         if let Some(path) = path.filter(|p| p.is_file()) {
-            remove_to_trash(&path).map_err(|e| format!("No se pudo borrar el archivo: {e}"))?;
+            remove_to_trash(&path).map_err(|e| lf!("No se pudo borrar el archivo: {e}", "Could not delete the file: {e}"))?;
         }
         self.jobs.lock().unwrap().retain(|j| j.id != id);
         let _ = app.emit("job-removed", id);
@@ -536,10 +536,12 @@ pub(crate) fn youtube_args(url: &str) -> Vec<String> {
 
 /// A block, or the "not available" YouTube now answers with during one.
 fn is_youtube_block(error: &str) -> bool {
-    error.starts_with("YouTube frenó") || error == NOT_AVAILABLE
+    error.starts_with(tl!("YouTube frenó", "YouTube throttled")) || error == not_available()
 }
 
-const NOT_AVAILABLE: &str = "El vídeo no está disponible";
+fn not_available() -> &'static str {
+    tl!("El vídeo no está disponible", "The video is not available")
+}
 
 /// Starts queued jobs until the concurrency limit is reached. Live recordings
 /// start right away and don't count towards the limit.
@@ -591,7 +593,9 @@ pub fn schedule(app: &AppHandle) {
     }
 }
 
-const UNSUPPORTED: &str = "Este enlace no es compatible";
+fn unsupported() -> &'static str {
+    tl!("Este enlace no es compatible", "This link is not supported")
+}
 
 /// A YouTube block turns on the fallback players and quietly retries the job
 /// once, so the user doesn't have to.
@@ -613,7 +617,7 @@ fn retry_if_blocked(app: &AppHandle, id: u64) {
 #[cfg(desktop)]
 async fn sniff_unsupported(app: &AppHandle, id: u64) {
     let page = queue(app).update(app, id, |j| {
-        let unknown = j.status == Status::Error && j.error.as_deref() == Some(UNSUPPORTED) && !j.sniffed;
+        let unknown = j.status == Status::Error && j.error.as_deref() == Some(unsupported()) && !j.sniffed;
         if unknown {
             j.sniffed = true;
             j.status = Status::Starting;
@@ -638,7 +642,7 @@ async fn sniff_unsupported(app: &AppHandle, id: u64) {
             }
             None => {
                 j.status = Status::Error;
-                j.error = Some(UNSUPPORTED.into());
+                j.error = Some(unsupported().into());
             }
         }
     });
@@ -665,7 +669,7 @@ async fn run_job(app: &AppHandle, id: u64, run: u64) -> Result<(), String> {
     // Recording needs FFmpeg, which iOS apps can't run.
     #[cfg(target_os = "ios")]
     if live {
-        return Err("En iPhone y iPad todavía no se pueden grabar directos".into());
+        return Err(tl!("En iPhone y iPad todavía no se pueden grabar directos", "Recording live streams does not work on iPhone and iPad yet").into());
     }
     tokio::fs::create_dir_all(&dir)
         .await
@@ -842,7 +846,7 @@ async fn run_job(app: &AppHandle, id: u64, run: u64) -> Result<(), String> {
                 .unwrap_or_default()
         };
         let path = find_downloaded(&dir, path.as_deref(), stem.as_deref())
-            .ok_or("No se encontró el archivo descargado")?;
+            .ok_or(tl!("No se encontró el archivo descargado", "The downloaded file was not found"))?;
         Some(settle_file(&dir, &path)?)
     } else {
         None
@@ -864,13 +868,13 @@ async fn run_job(app: &AppHandle, id: u64, run: u64) -> Result<(), String> {
                 q.update_run(app, id, run, |j| {
                     j.status = Status::Processing;
                     j.pid = None;
-                    j.stage = Some("Preparando IA…".into());
+                    j.stage = Some(tl!("Preparando IA…", "Preparing AI…").into());
                 });
                 let stage = |s: String| q.update_run(app, id, run, |j| j.stage = Some(s));
                 match crate::enhance::run(app, &p, &e, stage).await {
                     Ok(np) => Some(np),
                     Err(err) => {
-                        ai_error = Some(format!("{err}. El video original quedó guardado."));
+                        ai_error = Some(lf!("{err}. El video original quedó guardado.", "{err}. The original video was kept."));
                         Some(p)
                     }
                 }
@@ -897,7 +901,7 @@ async fn run_job(app: &AppHandle, id: u64, run: u64) -> Result<(), String> {
             }
         } else {
             j.status = Status::Error;
-            j.error = Some(error.unwrap_or_else(|| "La descarga falló".into()));
+            j.error = Some(error.unwrap_or_else(|| tl!("La descarga falló", "The download failed").into()));
         }
     });
     Ok(())
@@ -1134,7 +1138,7 @@ async fn finish_recording(
         }
     };
     let Some(raw) = raw.filter(|p| std::fs::metadata(p).is_ok_and(|m| m.len() > 0)) else {
-        return Err(error.unwrap_or_else(|| "No se pudo grabar el directo".into()));
+        return Err(error.unwrap_or_else(|| tl!("No se pudo grabar el directo", "Could not record the stream").into()));
     };
     let q = queue(app);
     q.update_run(app, id, run, |j| {
@@ -1348,20 +1352,19 @@ fn find_downloaded(dir: &Path, reported: Option<&str>, stem: Option<&str>) -> Op
 /// Single links and recordings stay in the selected root. Channel jobs already
 /// have their channel subfolder in `dir`. Never create a per-video folder.
 fn settle_file(dir: &Path, path: &Path) -> Result<PathBuf, String> {
-    let name = path.file_name().ok_or("El archivo no tiene nombre")?;
+    let name = path.file_name().ok_or(tl!("El archivo no tiene nombre", "The file has no name"))?;
     let folder = dir.to_path_buf();
     let target = folder.join(name);
     if !path.is_file() {
-        return Err("No se encontró el archivo descargado".into());
+        return Err(tl!("No se encontró el archivo descargado", "The downloaded file was not found").into());
     }
     if same_dir(path.parent(), &folder) {
         return Ok(path.to_path_buf());
     }
     std::fs::create_dir_all(&folder)
-        .map_err(|e| format!("No se pudo crear la carpeta del vídeo: {e}"))?;
+        .map_err(|e| lf!("No se pudo crear la carpeta del vídeo: {e}", "Could not create the video's folder: {e}"))?;
     if target.exists() {
-        return Err(format!(
-            "Ya existe otro archivo en {}. La descarga se conserva en {}",
+        return Err(lf!("Ya existe otro archivo en {}. La descarga se conserva en {}", "Another file already exists at {}. The download stays at {}",
             target.display(),
             path.display()
         ));
@@ -1378,13 +1381,13 @@ fn settle_file(dir: &Path, path: &Path) -> Result<PathBuf, String> {
         if let Err(e) = std::io::copy(&mut source, &mut output).and_then(|_| output.sync_all()) {
             drop(output);
             let _ = std::fs::remove_file(&target);
-            return Err(format!("No se pudo colocar el vídeo en su carpeta: {e}"));
+            return Err(lf!("No se pudo colocar el vídeo en su carpeta: {e}", "Could not move the video into its folder: {e}"));
         }
     }
     std::fs::remove_file(path)
-        .map_err(|e| format!("El vídeo se copió, pero no se pudo retirar el original: {e}"))?;
+        .map_err(|e| lf!("El vídeo se copió, pero no se pudo retirar el original: {e}", "The video was copied, but the original could not be removed: {e}"))?;
     if !target.is_file() || !same_dir(target.parent(), &folder) {
-        return Err("No se pudo validar la carpeta del vídeo".into());
+        return Err(tl!("No se pudo validar la carpeta del vídeo", "Could not check the video's folder").into());
     }
     Ok(target)
 }
@@ -1422,21 +1425,21 @@ pub(crate) fn clean_error(msg: &str) -> String {
         || lower.contains("not currently live")
         || lower.contains("is not live")
     {
-        "El canal no está en directo ahora".into()
+        tl!("El canal no está en directo ahora", "The channel is not live right now").into()
     } else if lower.contains("unsupported url") {
-        UNSUPPORTED.into()
+        unsupported().into()
     } else if lower.contains("not a bot")
         || lower.contains("too many requests")
         || lower.contains("page needs to be reloaded")
     {
         // YouTube throttles connections that fetch a lot in a short time.
-        "YouTube frenó la conexión por exceso de descargas; reintenta en unos minutos".into()
+        tl!("YouTube frenó la conexión por exceso de descargas; reintenta en unos minutos", "YouTube throttled the connection (too many downloads); try again in a few minutes").into()
     } else if lower.contains("private") {
-        "El vídeo es privado".into()
+        tl!("El vídeo es privado", "The video is private").into()
     } else if lower.contains("sign in") || lower.contains("login") || lower.contains("cookies") {
-        "El sitio pide iniciar sesión".into()
+        tl!("El sitio pide iniciar sesión", "The site asks to sign in").into()
     } else if lower.contains("unavailable") || lower.contains("not available") {
-        NOT_AVAILABLE.into()
+        not_available().into()
     } else {
         msg.chars().take(140).collect()
     }
@@ -1748,7 +1751,7 @@ mod tests {
         );
         assert_eq!(
             clean_error("ERROR: [youtube] Y5N_KNDfAls: This video is not available"),
-            NOT_AVAILABLE
+            not_available()
         );
         assert!(is_youtube_block(&clean_error(
             "[youtube] x: This video is not available"

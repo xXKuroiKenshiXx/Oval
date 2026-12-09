@@ -115,7 +115,7 @@ pub async fn install(release: &Release, asset: &Asset) -> Result<PathBuf, String
         .assets
         .iter()
         .find(|a| a.name.eq_ignore_ascii_case("SHA256SUMS"))
-        .ok_or("La versión nueva no publica SHA256SUMS; no se actualiza sin verificar")?;
+        .ok_or(tl!("La versión nueva no publica SHA256SUMS; no se actualiza sin verificar", "The new version has no SHA256SUMS; no update without verification"))?;
     let sums = client()
         .get(&sums.browser_download_url)
         .send()
@@ -125,7 +125,7 @@ pub async fn install(release: &Release, asset: &Asset) -> Result<PathBuf, String
         .text()
         .await
         .map_err(|e| e.to_string())?;
-    let want = sum_for(&sums, &asset.name).ok_or("SHA256SUMS no incluye este archivo")?;
+    let want = sum_for(&sums, &asset.name).ok_or(tl!("SHA256SUMS no incluye este archivo", "SHA256SUMS does not list this file"))?;
     let mut resp = client()
         .get(&asset.browser_download_url)
         .timeout(std::time::Duration::from_secs(600))
@@ -135,7 +135,7 @@ pub async fn install(release: &Release, asset: &Asset) -> Result<PathBuf, String
         .map_err(|e| e.to_string())?
         .bytes_stream();
     let target = match kind() {
-        Kind::AppImage => PathBuf::from(std::env::var_os("APPIMAGE").ok_or("Sin APPIMAGE")?),
+        Kind::AppImage => PathBuf::from(std::env::var_os("APPIMAGE").ok_or(tl!("Sin APPIMAGE", "No APPIMAGE"))?),
         _ => std::env::current_exe().map_err(|e| e.to_string())?,
     };
     let part = target.with_extension("update");
@@ -150,7 +150,7 @@ pub async fn install(release: &Release, asset: &Asset) -> Result<PathBuf, String
     let got: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
     if got != want {
         let _ = std::fs::remove_file(&part);
-        return Err("La descarga no coincide con SHA256SUMS; no se instaló".into());
+        return Err(tl!("La descarga no coincide con SHA256SUMS; no se instaló", "The download does not match SHA256SUMS; not installed").into());
     }
     swap(&part, &target)?;
     Ok(target)
@@ -161,10 +161,10 @@ pub async fn install(release: &Release, asset: &Asset) -> Result<PathBuf, String
 fn swap(new: &Path, target: &Path) -> Result<(), String> {
     let old = target.with_extension("old");
     let _ = std::fs::remove_file(&old);
-    std::fs::rename(target, &old).map_err(|e| format!("No se pudo reemplazar: {e}"))?;
+    std::fs::rename(target, &old).map_err(|e| lf!("No se pudo reemplazar: {e}", "Could not replace: {e}"))?;
     if let Err(e) = std::fs::rename(new, target) {
         let _ = std::fs::rename(&old, target);
-        return Err(format!("No se pudo reemplazar: {e}"));
+        return Err(lf!("No se pudo reemplazar: {e}", "Could not replace: {e}"));
     }
     #[cfg(unix)]
     {

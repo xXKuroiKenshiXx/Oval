@@ -266,7 +266,7 @@ pub async fn list(app: &AppHandle, url: &str, tab: &str, token: u64) -> Result<S
         );
     }
     if count == 0 && !success {
-        return Err(error.unwrap_or_else(|| "No se encontraron vídeos".into()));
+        return Err(error.unwrap_or_else(|| tl!("No se encontraron vídeos", "No videos found").into()));
     }
     if missing > 0 {
         tauri::async_runtime::spawn(fill_details(app.clone(), url, token, listing));

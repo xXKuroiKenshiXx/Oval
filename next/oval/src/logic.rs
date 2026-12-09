@@ -211,11 +211,11 @@ pub fn is_live(url: &str) -> bool {
 pub fn channel_sections(url: Option<&str>) -> Vec<(&'static str, &'static str)> {
     let host = url.map(host_of).unwrap_or_default();
     if host == "kick.com" || host == "twitch.tv" {
-        vec![("videos", "Vídeos"), ("clips", "Clips")]
+        vec![("videos", tl!("Vídeos", "Videos")), ("clips", "Clips")]
     } else if host == "instagram.com" {
         vec![("posts", "Publicaciones"), ("reels", "Reels"), ("tagged", "Etiquetadas")]
     } else {
-        vec![("videos", "Vídeos"), ("shorts", "Shorts"), ("streams", "Directos")]
+        vec![("videos", tl!("Vídeos", "Videos")), ("shorts", "Shorts"), ("streams", tl!("Directos", "Streams"))]
     }
 }
 
@@ -277,7 +277,7 @@ pub fn section_from_url(url: &str) -> Option<String> {
 // ---------- Formatting (Spanish locale, like Intl "es") ----------
 
 fn es1(n: f64) -> String {
-    format!("{n:.1}").replace('.', ",")
+    format!("{n:.1}").replace('.', tl!(",", "."))
 }
 
 /// `bytes`: "512 KB", "1,5 MB".

@@ -20,7 +20,7 @@ static LAST: std::sync::Mutex<Option<EngineStatus>> = std::sync::Mutex::new(None
 pub fn status() -> EngineStatus {
     LAST.lock().unwrap().clone().unwrap_or(EngineStatus {
         ready: false,
-        message: "Preparando motor".into(),
+        message: tl!("Preparando motor", "Preparing engine").into(),
         progress: None,
     })
 }
@@ -152,7 +152,7 @@ pub async fn ytdlp(app: &AppHandle, args: Vec<String>) -> Result<Task, String> {
     crate::platform::prepare(&mut cmd);
     let mut child = cmd
         .spawn()
-        .map_err(|e| format!("No se pudo iniciar yt-dlp: {e}"))?;
+        .map_err(|e| lf!("No se pudo iniciar yt-dlp: {e}", "Could not start yt-dlp: {e}"))?;
     crate::platform::adopt_child(&child);
     let handle = Handle(child.id().unwrap_or_default() as u64);
 
@@ -239,7 +239,7 @@ pub async fn prepare(app: &AppHandle) -> Result<(), String> {
     if *done {
         return Ok(());
     }
-    emit(app, false, "Preparando motor", None);
+    emit(app, false, tl!("Preparando motor", "Preparing engine"), None);
     let handle = app.clone();
     let setup = setup(app)?;
     let result = tokio::task::spawn_blocking(move || engine(&handle).prepare(setup))
@@ -252,7 +252,7 @@ pub async fn prepare(app: &AppHandle) -> Result<(), String> {
             Ok(())
         }
         Err(e) => {
-            emit(app, false, "No se pudo preparar el motor", None);
+            emit(app, false, tl!("No se pudo preparar el motor", "Could not prepare the engine"), None);
             Err(e)
         }
     }

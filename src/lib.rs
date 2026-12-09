@@ -1,6 +1,8 @@
 //! Oval: the same code runs the desktop app (`main.rs`) and the Android and
 //! iOS apps.
 
+#[macro_use]
+mod i18n;
 #[cfg(desktop)]
 mod bridge;
 mod channel;
@@ -8,7 +10,6 @@ mod channel;
 mod compression;
 mod downloads;
 mod enhance;
-#[cfg(desktop)]
 mod sniff;
 #[cfg(desktop)]
 mod social;

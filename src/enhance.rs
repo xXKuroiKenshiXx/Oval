@@ -142,7 +142,7 @@ mod run {
             "https://github.com/k4yt3x/video2x/releases/download/6.4.0/Video2X-x86_64.AppImage",
             "8238fc38325107f0a08a140d069baee3db80c5ac7470b0a516cc683183f5f92d",
         );
-        crate::tools::install_pinned(app, ASSET.0, ASSET.1, &exe(), "Instalando mejoradores IA").await
+        crate::tools::install_pinned(app, ASSET.0, ASSET.1, &exe(), tl!("Instalando mejoradores IA", "Installing AI enhancers")).await
     }
 
     /// Enhances `path`; returns the new file. The original is removed only
@@ -162,7 +162,7 @@ mod run {
             .await
             .map_err(|e| e.to_string())?;
         let (w, h, fps) = parse_banner(&String::from_utf8_lossy(&banner.stderr))
-            .ok_or("No se pudo leer el video descargado")?;
+            .ok_or(tl!("No se pudo leer el video descargado", "Could not read the downloaded video"))?;
         // Without the optional AI pack (never installed behind the user's
         // back) only a lower frame rate can be honored.
         let reachable = if ai_installed() {
@@ -193,7 +193,7 @@ mod run {
             };
             let result = match step {
                 Step::Upscale { scale } => {
-                    stage(format!("IA: aumentando resolución ({n}/{total})…"));
+                    stage(lf!("IA: aumentando resolución ({n}/{total})…", "AI: upscaling ({n}/{total})…"));
                     let (sw, sh) = ((w * scale).to_string(), (h * scale).to_string());
                     let s = scale.to_string();
                     match e.upscaler.as_str() {
@@ -203,12 +203,12 @@ mod run {
                     }
                 }
                 Step::Interpolate { mul } => {
-                    stage(format!("IA: generando cuadros ({n}/{total})…"));
+                    stage(lf!("IA: generando cuadros ({n}/{total})…", "AI: creating frames ({n}/{total})…"));
                     let model = if e.anime { "rife-anime" } else { "rife-v4.6" };
                     video2x(&cur, &next, &["-p", "rife", "--rife-model", model], &["-m", &mul.to_string()]).await
                 }
                 Step::Finish { height, fps } => {
-                    stage(format!("Ajustando tamaño y FPS ({n}/{total})…"));
+                    stage(lf!("Ajustando tamaño y FPS ({n}/{total})…", "Adjusting size and FPS ({n}/{total})…"));
                     finish(&ffmpeg, &cur, path, &next, *height, *fps).await
                 }
             };
@@ -237,7 +237,7 @@ mod run {
         cmd.args(["-c", "libx264", "-e", "crf=16", "-e", "preset=medium", "--no-progress", "--log-level", "info"]);
         cmd.kill_on_drop(true);
         crate::platform::prepare(&mut cmd);
-        let out = cmd.output().await.map_err(|e| format!("No se pudo iniciar Video2X: {e}"))?;
+        let out = cmd.output().await.map_err(|e| lf!("No se pudo iniciar Video2X: {e}", "Could not start Video2X: {e}"))?;
         let log = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
         let ok = log.contains("processed successfully")
             && std::fs::metadata(output).is_ok_and(|m| m.len() > 0);
@@ -245,7 +245,7 @@ mod run {
             Ok(())
         } else {
             let last = log.lines().rev().find(|l| l.contains("[error]") || l.contains("[critical]"));
-            Err(format!("La IA no pudo procesar el video{}", last.map(|l| format!(": {l}")).unwrap_or_default()))
+            Err(lf!("La IA no pudo procesar el video{}", "AI could not process the video{}", last.map(|l| format!(": {l}")).unwrap_or_default()))
         }
     }
 
@@ -280,7 +280,7 @@ mod run {
         if out.status.success() {
             Ok(())
         } else {
-            Err(format!("FFmpeg: {}", String::from_utf8_lossy(&out.stderr).lines().last().unwrap_or("falló")))
+            Err(format!("FFmpeg: {}", String::from_utf8_lossy(&out.stderr).lines().last().unwrap_or(tl!("falló", "failed"))))
         }
     }
 }

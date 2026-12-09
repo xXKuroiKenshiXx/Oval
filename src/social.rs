@@ -113,7 +113,7 @@ mod run {
         let sums = reqwest::get(format!("{RELEASE}/SHA256SUMS"))
             .await
             .and_then(|r| r.error_for_status())
-            .map_err(|e| format!("No se pudo descargar: {e}"))?
+            .map_err(|e| lf!("No se pudo descargar: {e}", "Could not download: {e}"))?
             .text()
             .await
             .map_err(|e| e.to_string())?;
@@ -123,19 +123,19 @@ mod run {
                 let (h, n) = l.split_once(char::is_whitespace)?;
                 (n.trim().trim_start_matches('*') == ASSET).then(|| h.to_ascii_lowercase())
             })
-            .ok_or("La versión de gallery-dl no publica su verificación")?;
-        crate::tools::install_pinned(app, &format!("{RELEASE}/{ASSET}"), &hash, &exe(), "Instalando lector de perfiles").await
+            .ok_or(tl!("La versión de gallery-dl no publica su verificación", "This gallery-dl release has no checksum"))?;
+        crate::tools::install_pinned(app, &format!("{RELEASE}/{ASSET}"), &hash, &exe(), tl!("Instalando lector de perfiles", "Installing profile reader")).await
     }
 
     pub async fn list(app: &AppHandle, url: &str) -> Result<(String, Vec<Entry>), String> {
-        let (site, name) = profile(url).ok_or("No es un perfil")?;
+        let (site, name) = profile(url).ok_or(tl!("No es un perfil", "Not a profile"))?;
         if !installed() {
             return Err(NEEDS_READER.into());
         }
         let cookies = crate::settings::get(app)
             .cookies
             .filter(|p| p.is_file())
-            .ok_or("Para listar este perfil hace falta tu sesión: Ajustes › Videos con cuenta (cookies.txt).")?;
+            .ok_or(tl!("Para listar este perfil hace falta tu sesión: Ajustes › Videos con cuenta (cookies.txt).", "Listing this profile needs your session: Settings › Account videos (cookies.txt)."))?;
         let mut cmd = tokio::process::Command::new(exe());
         cmd.args(["--config-ignore", "-j", "--range", "1-300", "--cookies"])
             .arg(cookies)
@@ -146,7 +146,7 @@ mod run {
         cmd.creation_flags(0x0800_0000); // no console window
         let out = tokio::time::timeout(std::time::Duration::from_secs(180), cmd.output())
             .await
-            .map_err(|_| "El sitio tardó demasiado en responder")?
+            .map_err(|_| tl!("El sitio tardó demasiado en responder", "The site took too long to answer"))?
             .map_err(|e| e.to_string())?;
         let json: Value = serde_json::from_slice(&out.stdout).unwrap_or_default();
         let found = videos(site, &name, &json);
@@ -154,9 +154,9 @@ mod run {
             let err = String::from_utf8_lossy(&out.stderr);
             let last = err.lines().rev().find(|l| l.contains("[error]")).unwrap_or("");
             return Err(if last.is_empty() {
-                "No se encontraron vídeos en ese perfil".into()
+                tl!("No se encontraron vídeos en ese perfil", "No videos found on that profile").into()
             } else {
-                format!("El sitio no entregó la lista (¿cookies vencidas?): {last}")
+                lf!("El sitio no entregó la lista (¿cookies vencidas?): {last}", "The site did not return the list (expired cookies?): {last}")
             });
         }
         Ok((name, found))

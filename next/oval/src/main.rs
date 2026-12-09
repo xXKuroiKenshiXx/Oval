@@ -4,12 +4,13 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 // ---- Shared engine (edit in ../../src) ----
+#[macro_use]
+#[path = "../../../src/i18n.rs"]
+mod i18n;
 #[path = "../../../src/bridge.rs"]
 mod bridge;
 #[path = "../../../src/channel.rs"]
 mod channel;
-#[path = "../../../src/compression.rs"]
-mod compression;
 #[path = "../../../src/downloads.rs"]
 mod downloads;
 #[path = "../../../src/enhance.rs"]
@@ -67,6 +68,7 @@ pub(crate) fn host() -> AppHandle {
     let app = AppHandle::new();
     app.manage(downloads::Queue::default());
     let s = settings::load(&app);
+    i18n::apply(&s.language);
     app.manage(settings::Store(std::sync::Mutex::new(s)));
     app
 }

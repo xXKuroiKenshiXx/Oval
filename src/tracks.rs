@@ -66,11 +66,11 @@ impl Info {
 pub fn human_size(bytes: u64) -> String {
     let mb = bytes as f64 / 1_000_000.0;
     if mb >= 1000.0 {
-        format!("{:.1} GB", mb / 1000.0).replace('.', ",")
+        format!("{:.1} GB", mb / 1000.0).replace('.', tl!(",", "."))
     } else if mb >= 10.0 {
         format!("{} MB", mb.round())
     } else {
-        format!("{:.1} MB", mb).replace('.', ",")
+        format!("{:.1} MB", mb).replace('.', tl!(",", "."))
     }
 }
 

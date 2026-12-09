@@ -91,13 +91,13 @@ pub async fn ensure(app: &AppHandle) -> Result<Tools, String> {
     let ytdlp_home = dir.join("yt-dlp");
     let mut ytdlp = find_ytdlp(&ytdlp_home);
     if ytdlp.is_none() {
-        emit(app, false, "Preparando motor", Some(0.0));
+        emit(app, false, tl!("Preparando motor", "Preparing engine"), Some(0.0));
         match install(
             app,
             target::YTDLP_ARCHIVE,
             &ytdlp_home,
             |_| true,
-            "Preparando motor",
+            tl!("Preparando motor", "Preparing engine"),
         )
         .await
         {
@@ -115,13 +115,13 @@ pub async fn ensure(app: &AppHandle) -> Result<Tools, String> {
                     "yt-dlp"
                 });
                 if ytdlp.is_none() {
-                    emit(app, false, "Sin conexión para preparar el motor", None);
+                    emit(app, false, tl!("Sin conexión para preparar el motor", "No connection to prepare the engine"), None);
                     return Err(e);
                 }
             }
         }
     }
-    let ytdlp = ytdlp.ok_or("yt-dlp no encontrado")?;
+    let ytdlp = ytdlp.ok_or(tl!("yt-dlp no encontrado", "yt-dlp not found"))?;
 
     let ffmpeg_home = dir.join("ffmpeg");
     let ffmpeg_dir = if let Some(p) = find_exe(&ffmpeg_home, FFMPEG) {
@@ -129,7 +129,7 @@ pub async fn ensure(app: &AppHandle) -> Result<Tools, String> {
     } else if which(FFMPEG).is_some() {
         None
     } else {
-        emit(app, false, "Preparando FFmpeg", Some(0.0));
+        emit(app, false, tl!("Preparando FFmpeg", "Preparing FFmpeg"), Some(0.0));
         let keep = |name: &str| {
             let lower = name.to_ascii_lowercase();
             let file = lower.rsplit('/').next().unwrap_or("");
@@ -144,7 +144,7 @@ pub async fn ensure(app: &AppHandle) -> Result<Tools, String> {
             target::FFMPEG_ARCHIVE,
             &ffmpeg_home,
             keep,
-            "Preparando FFmpeg",
+            tl!("Preparando FFmpeg", "Preparing FFmpeg"),
         )
         .await?;
         find_exe(&ffmpeg_home, FFMPEG).and_then(|p| p.parent().map(Path::to_path_buf))
@@ -191,7 +191,7 @@ pub async fn update_in_background(app: AppHandle) {
         target::YTDLP_ARCHIVE,
         &staging,
         |_| true,
-        "Actualizando motor",
+        tl!("Actualizando motor", "Updating engine"),
     )
     .await
     .is_ok()
@@ -222,7 +222,7 @@ async fn ensure_js_runtime(app: &AppHandle) {
     let home = bin_dir().join("deno");
     if find_exe(&home, target::DENO).is_none() {
         let keep = |name: &str| name.rsplit('/').next() == Some(target::DENO);
-        if install(app, target::DENO_ARCHIVE, &home, keep, "Preparando motor")
+        if install(app, target::DENO_ARCHIVE, &home, keep, tl!("Preparando motor", "Preparing engine"))
             .await
             .is_err()
         {
@@ -317,7 +317,7 @@ pub async fn install_pinned(app: &AppHandle, url: &str, sha256: &str, exe: &Path
         .send()
         .await
         .and_then(|r| r.error_for_status())
-        .map_err(|e| format!("No se pudo descargar: {e}"))?;
+        .map_err(|e| lf!("No se pudo descargar: {e}", "Could not download: {e}"))?;
     let total = resp.content_length().unwrap_or(0) as f64;
     let mut bytes = Vec::with_capacity(total as usize);
     let mut stream = resp.bytes_stream();
@@ -331,9 +331,9 @@ pub async fn install_pinned(app: &AppHandle, url: &str, sha256: &str, exe: &Path
     }
     let got: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
     if got != sha256 {
-        return Err("La descarga no coincide con la versión probada; no se instaló".into());
+        return Err(tl!("La descarga no coincide con la versión probada; no se instaló", "The download does not match the tested version; not installed").into());
     }
-    let dir = exe.parent().ok_or("Ruta inválida")?.to_path_buf();
+    let dir = exe.parent().ok_or(tl!("Ruta inválida", "Invalid path"))?.to_path_buf();
     let exe = exe.to_path_buf();
     let zip = url.ends_with(".zip");
     let result = tokio::task::spawn_blocking(move || -> Result<(), String> {
@@ -395,24 +395,24 @@ fn expected_hash(sums: &str, name: &str) -> Option<String> {
 async fn verify(url: &str, bytes: &[u8]) -> Result<(), String> {
     use sha2::{Digest, Sha256};
     let Some(sums_url) = checksum_url(url) else {
-        return Err(format!("Sin suma de verificación conocida para {url}"));
+        return Err(lf!("Sin suma de verificación conocida para {url}", "No known checksum for {url}"));
     };
     let sums = client()
         .get(&sums_url)
         .send()
         .await
         .and_then(|r| r.error_for_status())
-        .map_err(|e| format!("No se pudo verificar la descarga: {e}"))?
+        .map_err(|e| lf!("No se pudo verificar la descarga: {e}", "Could not verify the download: {e}"))?
         .text()
         .await
         .map_err(|e| e.to_string())?;
     let name = url.rsplit('/').next().unwrap_or_default();
-    let want = expected_hash(&sums, name).ok_or("La suma publicada no incluye este archivo")?;
+    let want = expected_hash(&sums, name).ok_or(tl!("La suma publicada no incluye este archivo", "The published checksums do not list this file"))?;
     let got: String = Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect();
     if got == want {
         Ok(())
     } else {
-        Err("La descarga del motor no coincide con la suma publicada; no se instaló".into())
+        Err(tl!("La descarga del motor no coincide con la suma publicada; no se instaló", "The engine download does not match its published checksum; not installed").into())
     }
 }
 

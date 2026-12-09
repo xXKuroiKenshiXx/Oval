@@ -210,7 +210,29 @@ fn later(f: impl FnOnce(&mut Ctl) + Send + 'static) {
 
 const FPS: &[&str] = &["", "10", "24", "25", "30", "50", "60", "120", "144", "240"];
 
-const AI_OFFER: &str = "A veces un video no llega a la resolución o los FPS que elegís. Con los mejoradores IA (Real-ESRGAN y RIFE, gratuitos y de código abierto), Oval descarga la mejor versión disponible y la lleva hasta lo que pediste. Son opcionales y se instalan una sola vez.";
+fn ai_offer() -> &'static str {
+    tl!(
+        "A veces un video no llega a la resolución o los FPS que elegís. Con los mejoradores IA (Real-ESRGAN y RIFE, gratuitos y de código abierto), Oval descarga la mejor versión disponible y la lleva hasta lo que pediste. Son opcionales y se instalan una sola vez.",
+        "Some videos do not reach the resolution or FPS you choose. With the AI enhancers (Real-ESRGAN and RIFE, free and open source), Oval downloads the best version there is and takes it up to what you asked for. They are optional and install only once."
+    )
+}
+
+/// The English name of the options kept in the constant lists.
+fn qtext(s: &'static str) -> &'static str {
+    match s {
+        "Máxima" => tl!("Máxima", "Best"),
+        "Máx" => tl!("Máx", "Best"),
+        _ => s,
+    }
+}
+
+fn upscaler_note(key: &str, es: &'static str) -> &'static str {
+    match key {
+        "anime4k" => tl!(es, "fast, sharp and clean"),
+        "realesrgan" => tl!(es, "photographic detail, slow"),
+        _ => tl!(es, "alternative AI model"),
+    }
+}
 
 /// Oval's own settings folder (or the test one).
 fn config_dir() -> Option<PathBuf> {
@@ -303,7 +325,7 @@ impl Ctl {
         let label = |key: &str| {
             let v = self.qvalue(key);
             let list = Self::qlist(key);
-            list.iter().find(|q| q.0 == v).unwrap_or(&list[0]).2.to_string()
+            qtext(list.iter().find(|q| q.0 == v).unwrap_or(&list[0]).2).to_string()
         };
         let m = self.qkey("link");
         ui.set_q_link(label(m).into());
@@ -322,7 +344,7 @@ impl Ctl {
         } else {
             None
         };
-        ui.set_size_hint(est.map(|b| format!("Peso aproximado: {}", crate::tracks::human_size(b))).unwrap_or_default().into());
+        ui.set_size_hint(est.map(|b| lf!("Peso aproximado: {}", "Approximate size: {}", crate::tracks::human_size(b))).unwrap_or_default().into());
         let s = settings::get(&self.app);
         ui.set_q_format(if self.prefs.mode == "audio" { s.audio_format } else { s.container }.to_uppercase().into());
         ui.set_mode(self.prefs.mode.clone().into());
@@ -406,7 +428,7 @@ impl Ctl {
         }
         if j.live {
             return match j.status.as_str() {
-                "queued" | "starting" => (false, "".into(), "Conectando al directo…".into(), "".into()),
+                "queued" | "starting" => (false, "".into(), tl!("Conectando al directo…", "Connecting to the stream…").into(), "".into()),
                 "downloading" => (
                     true,
                     logic::stamp(j.elapsed),
@@ -416,14 +438,14 @@ impl Ctl {
                     ])),
                     "".into(),
                 ),
-                "processing" => (false, "".into(), "Guardando la grabación…".into(), "".into()),
+                "processing" => (false, "".into(), tl!("Guardando la grabación…", "Saving the recording…").into(), "".into()),
                 "done" => (
                     false,
                     "Guardado".into(),
                     tail(join(vec![
                         if j.elapsed > 0.0 { logic::stamp(j.elapsed) } else { String::new() },
                         logic::bytes(j.total),
-                        "clic para mostrar".into(),
+                        tl!("clic para mostrar", "click to show").into(),
                     ])),
                     "".into(),
                 ),
@@ -437,8 +459,8 @@ impl Ctl {
             logic::bytes(j.downloaded)
         };
         match j.status.as_str() {
-            "queued" => (false, "".into(), "En cola".into(), "".into()),
-            "starting" => (false, "".into(), "Conectando…".into(), "".into()),
+            "queued" => (false, "".into(), tl!("En cola", "Queued").into(), "".into()),
+            "starting" => (false, "".into(), tl!("Conectando…", "Connecting…").into(), "".into()),
             "downloading" => {
                 let speed = if j.speed > 0.0 { format!("{}/s", logic::bytes(j.speed)) } else { String::new() };
                 let mut rest = tail(join(vec![size, speed]));
@@ -451,14 +473,14 @@ impl Ctl {
             "processing" => (
                 false,
                 "".into(),
-                if j.mode == "audio" { "Convirtiendo a MP3…" } else { "Uniendo vídeo y audio…" }.into(),
+                if j.mode == "audio" { tl!("Convirtiendo a MP3…", "Converting to MP3…") } else { tl!("Uniendo vídeo y audio…", "Merging video and audio…") }.into(),
                 "".into(),
             ),
-            "paused" => (false, "".into(), join(vec!["En pausa".into(), pct, size]), "".into()),
+            "paused" => (false, "".into(), join(vec![tl!("En pausa", "Paused").into(), pct, size]), "".into()),
             "done" => (
                 false,
                 "Listo".into(),
-                tail(join(vec![logic::bytes(j.total), "clic para mostrar".into()])),
+                tail(join(vec![logic::bytes(j.total), tl!("clic para mostrar", "click to show").into()])),
                 "".into(),
             ),
             _ => (false, "".into(), j.error.clone().unwrap_or_else(|| "Error".into()), "".into()),
@@ -479,15 +501,15 @@ impl Ctl {
         let toggle_title = match icon {
             "retry" => "Reintentar",
             "play" => "Reanudar",
-            "stop" => "Detener y guardar",
+            "stop" => tl!("Detener y guardar", "Stop and save"),
             _ => "Pausar",
         };
         let stop_title = if j.status == "done" {
-            "Quitar de la lista"
+            tl!("Quitar de la lista", "Remove from list")
         } else if j.live {
-            "Descartar grabación"
+            tl!("Descartar grabación", "Discard recording")
         } else {
-            "Cancelar"
+            tl!("Cancelar", "Cancel")
         };
         let thumb = j.thumbnail.as_deref().filter(|t| !t.is_empty());
         let img = thumb.and_then(thumbs::get);
@@ -632,7 +654,7 @@ impl Ctl {
             // Accepted in the notice: install first, then download.
             let text = text.to_string();
             let app = self.app.clone();
-            self.toast("Instalando mejoradores IA…", false);
+            self.toast(tl!("Instalando mejoradores IA…", "Installing AI enhancers…"), false);
             async_runtime::spawn(async move {
                 let r = crate::enhance::install_ai(&app).await;
                 later(move |c| match r {
@@ -647,7 +669,7 @@ impl Ctl {
         let urls = logic::extract_urls(text);
         if urls.is_empty() {
             self.shake("link");
-            self.toast("Eso no parece un enlace", true);
+            self.toast(tl!("Eso no parece un enlace", "That does not look like a link"), true);
             return false;
         }
         if urls.len() == 1 && logic::is_collection(&urls[0]) {
@@ -661,7 +683,7 @@ impl Ctl {
         if urls.len() == 1 && logic::is_live(&urls[0]) {
             self.set_tab("live");
             self.start_recording(&urls[0]);
-            self.toast("Es un directo: grabando", false);
+            self.toast(tl!("Es un directo: grabando", "It is a live stream: recording"), false);
             return true;
         }
         let single = urls.len() == 1;
@@ -678,7 +700,7 @@ impl Ctl {
             }
         }
         if urls.len() > 1 {
-            self.toast(format!("{} descargas en cola", urls.len()), false);
+            self.toast(lf!("{} descargas en cola", "{} downloads queued", urls.len()), false);
         }
         true
     }
@@ -749,21 +771,21 @@ impl Ctl {
         let items: Vec<MenuItem> = if ctx == "format" {
             let s = settings::get(&self.app);
             let audio = self.prefs.mode == "audio";
-            ui.set_menu_title(if audio { "FORMATO DE AUDIO" } else { "FORMATO DE VIDEO" }.into());
+            ui.set_menu_title(if audio { tl!("FORMATO DE AUDIO", "AUDIO FORMAT") } else { tl!("FORMATO DE VIDEO", "VIDEO FORMAT") }.into());
             let (list, cur): (&[(&str, &str)], String) = if audio {
-                (&[("mp3", "compatible con todo"), ("m4a", "AAC, buena calidad"), ("opus", "el más liviano"), ("wav", "sin comprimir"), ("flac", "sin pérdida")], s.audio_format)
+                (&[("mp3", tl!("compatible con todo", "plays everywhere")), ("m4a", tl!("AAC, buena calidad", "AAC, good quality")), ("opus", tl!("el más liviano", "smallest")), ("wav", tl!("sin comprimir", "uncompressed")), ("flac", tl!("sin pérdida", "lossless"))], s.audio_format)
             } else {
-                (&[("mp4", "compatible con todo"), ("mkv", "guarda todas las pistas"), ("webm", "abierto, liviano")], s.container)
+                (&[("mp4", tl!("compatible con todo", "plays everywhere")), ("mkv", tl!("guarda todas las pistas", "keeps every track")), ("webm", tl!("abierto, liviano", "open, small"))], s.container)
             };
             list.iter()
                 .map(|(v, note)| MenuItem { value: (*v).into(), label: v.to_uppercase().into(), note: (*note).into(), on: *v == cur, ai: false })
                 .collect()
         } else if ctx == "track" {
-            ui.set_menu_title("PISTA DE AUDIO".into());
+            ui.set_menu_title(tl!("PISTA DE AUDIO", "AUDIO TRACK").into());
             std::iter::once(MenuItem {
                 value: "".into(),
-                label: "Automática".into(),
-                note: "la principal del video".into(),
+                label: tl!("Automática", "Automatic").into(),
+                note: tl!("la principal del video", "the video's main one").into(),
                 on: self.tracks.lang.is_empty(),
                 ai: false,
             })
@@ -776,7 +798,7 @@ impl Ctl {
             }))
             .collect()
         } else if ctx.starts_with("fps") {
-            ui.set_menu_title("FOTOGRAMAS POR SEGUNDO".into());
+            ui.set_menu_title(tl!("FOTOGRAMAS POR SEGUNDO", "FRAMES PER SECOND").into());
             let cur = self.prefs.q_fps.clone();
             // The AI can only multiply frames; any other number is a lower
             // rate, typed in the custom row (plain FFmpeg).
@@ -792,15 +814,15 @@ impl Ctl {
                         value: v.clone().into(),
                         label: match v.as_str() {
                             "" => "Original".into(),
-                            "x2" => "Duplicar cuadros (x2)".into(),
-                            "x4" => "Cuadruplicar (x4)".into(),
+                            "x2" => tl!("Duplicar cuadros (x2)", "Double frames (x2)").into(),
+                            "x4" => tl!("Cuadruplicar (x4)", "Quadruple (x4)").into(),
                             _ => format!("{v} FPS").into(),
                         },
                         note: match (v.as_str(), vfps) {
-                            ("", Some(f)) => format!("{} FPS del video", f.round()).into(),
-                            ("", None) => "los del video".into(),
+                            ("", Some(f)) => lf!("{} FPS del video", "{} FPS in the video", f.round()).into(),
+                            ("", None) => tl!("los del video", "same as the video").into(),
                             ("x2" | "x4", Some(f)) => format!("{} FPS", (f * if v == "x2" { 2.0 } else { 4.0 }).round()).into(),
-                            ("x2" | "x4", None) => "movimiento más fluido".into(),
+                            ("x2" | "x4", None) => tl!("movimiento más fluido", "smoother motion").into(),
                             _ => "".into(),
                         },
                         on: *v == cur,
@@ -810,7 +832,7 @@ impl Ctl {
                 .collect()
         } else {
             let key = self.qkey(ctx);
-            ui.set_menu_title(if key == "audio" { "CALIDAD DE AUDIO" } else { "CALIDAD DE VIDEO" }.into());
+            ui.set_menu_title(if key == "audio" { tl!("CALIDAD DE AUDIO", "AUDIO QUALITY") } else { tl!("CALIDAD DE VIDEO", "VIDEO QUALITY") }.into());
             let cur = self.qvalue(key).to_string();
             let est = |v: &str| -> String {
                 if key != "video" {
@@ -827,11 +849,11 @@ impl Ctl {
                 .iter()
                 .map(|(v, label, _)| MenuItem {
                     value: (*v).into(),
-                    label: (*label).into(),
+                    label: qtext(label).into(),
                     note: match *v {
                         "" => match vh {
-                            Some(h) => [format!("{h}p del video"), est(v)].iter().filter(|x| !x.is_empty()).cloned().collect::<Vec<_>>().join(" · "),
-                            None => "la mejor disponible".into(),
+                            Some(h) => [lf!("{h}p del video", "video is {h}p"), est(v)].iter().filter(|x| !x.is_empty()).cloned().collect::<Vec<_>>().join(" · "),
+                            None => tl!("la mejor disponible", "best available").into(),
                         },
                         v => est(v),
                         _ => String::new(),
@@ -903,9 +925,9 @@ impl Ctl {
                 }
             }
             Ok(n) if self.tracks.fps.is_some_and(|f| n as f64 >= f) => {
-                self.toast(format!("Escribe menos de {} FPS: para más, usa Duplicar", self.tracks.fps.unwrap_or(0.0).round()), true)
+                self.toast(lf!("Escribe menos de {} FPS: para más, usa Duplicar", "Type fewer than {} FPS: for more, use Double", self.tracks.fps.unwrap_or(0.0).round()), true)
             }
-            _ => self.toast("Escribe un número entre 1 y 480", true),
+            _ => self.toast(tl!("Escribe un número entre 1 y 480", "Type a number between 1 and 480"), true),
         }
     }
 
@@ -957,9 +979,9 @@ impl Ctl {
         let want = parts.iter().map(|p| p.0.clone()).collect::<Vec<_>>().join(" y ");
         Some(if ctx == "link" {
             let has = parts.iter().map(|p| p.1.clone()).collect::<Vec<_>>().join(" y ");
-            format!("Este video no tiene {want} (llega a {has}). Se descargará en la mejor calidad posible y la IA lo llevará a {want}. Puede tardar varios minutos.")
+            lf!("Este video no tiene {want} (llega a {has}). Se descargará en la mejor calidad posible y la IA lo llevará a {want}. Puede tardar varios minutos.", "This video has no {want} (it goes up to {has}). It will download in the best quality there is and AI will take it to {want}. It can take several minutes.")
         } else {
-            format!("Los videos que no lleguen a {want} se descargarán en su mejor calidad y la IA los llevará a {want}. Puede tardar bastante.")
+            lf!("Los videos que no lleguen a {want} se descargarán en su mejor calidad y la IA los llevará a {want}. Puede tardar bastante.", "Videos that do not reach {want} will download in their best quality and AI will take them to {want}. It can take a while.")
         })
     }
 
@@ -996,15 +1018,15 @@ impl Ctl {
     fn show_notice(&mut self, text: String) {
         let installed = crate::enhance::ai_installed();
         let go = if installed {
-            Self::item("ai:go", "Descargar con IA", "", true)
+            Self::item("ai:go", tl!("Descargar con IA", "Download with AI"), "", true)
         } else {
-            Self::item("ai:go", "Instalar mejoradores IA y descargar", "unos 190 MB, una sola vez", true)
+            Self::item("ai:go", tl!("Instalar mejoradores IA y descargar", "Install AI enhancers and download"), tl!("unos 190 MB, una sola vez", "about 190 MB, once"), true)
         };
         self.open_sheet(
             "notice",
-            "Mejora con IA",
+            tl!("Mejora con IA", "AI enhancement"),
             text,
-            vec![go, Self::item("ai:plain", "Sólo la mejor calidad del video", "", false), Self::item("close", "Cancelar", "", false)],
+            vec![go, Self::item("ai:plain", tl!("Sólo la mejor calidad del video", "Just the video's best quality"), "", false), Self::item("close", tl!("Cancelar", "Cancel"), "", false)],
             "",
         );
     }
@@ -1014,31 +1036,46 @@ impl Ctl {
         save_prefs(&self.prefs);
         self.open_sheet(
             "ai-offer",
-            "Mejoradores con IA",
-            AI_OFFER.into(),
+            tl!("Mejoradores con IA", "AI enhancers"),
+            ai_offer().into(),
             vec![
-                Self::item("ai:install", "Instalar", "unos 190 MB", true),
-                Self::item("close", "Ahora no", "se puede instalar luego en Ajustes", false),
+                Self::item("ai:install", tl!("Instalar", "Install"), tl!("unos 190 MB", "about 190 MB"), true),
+                Self::item("close", tl!("Ahora no", "Not now"), tl!("se puede instalar luego en Ajustes", "you can install them later in Settings"), false),
             ],
             "",
         );
     }
 
+    /// Repaints every text that was composed in Rust.
+    fn apply_language(&mut self) {
+        crate::i18n::apply(&settings::get(&self.app).language);
+        let Some(ui) = self.ui() else { return };
+        ui.global::<crate::L>().set_en(crate::i18n::en());
+        self.render_quality();
+        self.render_tracks();
+        self.sync_channel_tools();
+        self.render_count();
+        self.render_grid();
+        for id in self.jobs.keys().copied().collect::<Vec<_>>() {
+            self.render_job(id);
+        }
+    }
+
     fn offer_reader(&mut self) {
         self.open_sheet(
             "reader",
-            "Perfiles de Instagram y X",
-            "Para listar sus videos Oval usa gallery-dl, un lector libre y gratuito, con tu propia sesión (cookies.txt en Videos con cuenta). Se instala una sola vez.".into(),
+            tl!("Perfiles de Instagram y X", "Instagram and X profiles"),
+            tl!("Para listar sus videos Oval usa gallery-dl, un lector libre y gratuito, con tu propia sesión (cookies.txt en Videos con cuenta). Se instala una sola vez.", "To list their videos Oval uses gallery-dl, a free and open reader, with your own session (cookies.txt under Account videos). It installs only once.").into(),
             vec![
-                Self::item("reader:install", "Instalar lector", "unos 25 MB", true),
-                Self::item("close", "Ahora no", "", false),
+                Self::item("reader:install", tl!("Instalar lector", "Install reader"), tl!("unos 25 MB", "about 25 MB"), true),
+                Self::item("close", tl!("Ahora no", "Not now"), "", false),
             ],
             "",
         );
     }
 
     fn install_reader(&mut self) {
-        self.toast("Instalando el lector de perfiles…", false);
+        self.toast(tl!("Instalando el lector de perfiles…", "Installing the profile reader…"), false);
         let app = self.app.clone();
         async_runtime::spawn(async move {
             let r = crate::social::install(&app).await;
@@ -1076,31 +1113,41 @@ impl Ctl {
             list[(i + 1) % list.len()].to_string()
         };
         let (profile, profile_note) = match s.profile.as_str() {
-            "light" => ("Ahorro", "pocas conexiones, para redes lentas"),
-            "max" => ("Rápida", "muchas conexiones a la vez"),
-            _ => ("Normal", "equilibrada"),
+            "light" => (tl!("Ahorro", "Saver"), tl!("pocas conexiones, para redes lentas", "few connections, for slow networks")),
+            "max" => (tl!("Rápida", "Fast"), tl!("muchas conexiones a la vez", "many connections at once")),
+            _ => (tl!("Normal", "Normal"), tl!("equilibrada", "balanced")),
         };
         let items = vec![
-            Self::item("style:toggle", if s.window_style == "window" { "Forma: ventana normal" } else { "Forma: óvalo" }, "para los que lloran por todo", false),
-            Self::item(&format!("profile:{}", next(&["balanced", "max", "light"], &s.profile)), &format!("Velocidad: {profile}"), profile_note, false),
+            Self::item("style:toggle", if s.window_style == "window" { tl!("Forma: ventana normal", "Shape: normal window") } else { tl!("Forma: óvalo", "Shape: oval") }, tl!("para los que lloran por todo", "for those who cry about everything"), false),
+            Self::item(&format!("profile:{}", next(&["balanced", "max", "light"], &s.profile)), &lf!("Velocidad: {profile}", "Speed: {profile}"), profile_note, false),
             if crate::enhance::ai_installed() {
                 {
                     let ups = crate::enhance::UPSCALERS;
                     let cur = ups.iter().find(|u| u.0 == s.ai_upscaler).unwrap_or(&ups[0]);
-                    Self::item("ai:upscaler", &format!("Reescalador: {}", cur.1), cur.2, false)
+                    Self::item("ai:upscaler", &lf!("Reescalador: {}", "Upscaler: {}", cur.1), upscaler_note(cur.0, cur.2), false)
                 }
             } else {
-                Self::item("ai:install", "Instalar mejoradores IA", "unos 190 MB · más resolución y FPS", false)
+                Self::item("ai:install", tl!("Instalar mejoradores IA", "Install AI enhancers"), tl!("unos 190 MB · más resolución y FPS", "about 190 MB · more resolution and FPS"), false)
             },
             match &s.cookies {
-                Some(_) => Self::item("cookies:clear", "Videos con cuenta: activado", "toca para quitar las cookies", false),
-                None => Self::item("cookies:import", "Videos con cuenta", "privados o con edad: importa cookies.txt", false),
+                Some(_) => Self::item("cookies:clear", tl!("Videos con cuenta: activado", "Account videos: on"), tl!("toca para quitar las cookies", "tap to remove the cookies"), false),
+                None => Self::item("cookies:import", tl!("Videos con cuenta", "Account videos"), tl!("privados o con edad: importa cookies.txt", "private or age-limited: import cookies.txt"), false),
             },
-            Self::item("sound:toggle", if s.sounds { "Sonidos: activados" } else { "Sonidos: apagados" }, "", false),
-            Self::item("update:check", "Buscar actualizaciones", "", false),
+            Self::item(
+                "language:next",
+                &match s.language.as_str() {
+                    "es" => "Idioma: Español".to_string(),
+                    "en" => "Language: English".to_string(),
+                    _ => lf!("Idioma: automático", "Language: automatic"),
+                },
+                "",
+                false,
+            ),
+            Self::item("sound:toggle", if s.sounds { tl!("Sonidos: activados", "Sounds: on") } else { tl!("Sonidos: apagados", "Sounds: off") }, "", false),
+            Self::item("update:check", tl!("Buscar actualizaciones", "Check for updates"), "", false),
         ];
-        let icons: Vec<SharedString> = ["baby", "bolt", "sparkle", "cookie", "speaker", "refresh"].iter().map(|k| icon_path(k).into()).collect();
-        self.open_sheet("settings", "Oval", format!("Edición X · versión {}", env!("CARGO_PKG_VERSION")), items, "Toca una opción para cambiarla");
+        let icons: Vec<SharedString> = ["baby", "bolt", "sparkle", "cookie", "globe", "speaker", "refresh"].iter().map(|k| icon_path(k).into()).collect();
+        self.open_sheet("settings", "Oval", lf!("Edición X · versión {}", "X edition · version {}", env!("CARGO_PKG_VERSION")), items, tl!("Toca una opción para cambiarla", "Tap an option to change it"));
         if let Some(ui) = self.ui() {
             ui.set_sheet_icons(ModelRc::new(VecModel::from(icons)));
         }
@@ -1112,6 +1159,18 @@ impl Ctl {
             self.sound(crate::sound::Sound::Tick);
         }
         match value {
+            "language:next" => {
+                settings::update(&self.app, |s| {
+                    s.language = match s.language.as_str() {
+                        "auto" => "es",
+                        "es" => "en",
+                        _ => "auto",
+                    }
+                    .into();
+                });
+                self.apply_language();
+                self.open_settings();
+            }
             "sound:toggle" => {
                 settings::update(&self.app, |s| s.sounds = !s.sounds);
                 self.sound(crate::sound::Sound::Done);
@@ -1163,7 +1222,7 @@ impl Ctl {
             }
             "cookies:clear" => {
                 settings::update(&self.app, |s| s.cookies = None);
-                self.toast("Cookies quitadas", false);
+                self.toast(tl!("Cookies quitadas", "Cookies removed"), false);
                 self.open_settings();
             }
             "cookies:import" => {
@@ -1206,32 +1265,32 @@ impl Ctl {
                     let v = rel.tag_name.trim_start_matches('v').to_string();
                     let kind = crate::update::kind();
                     let asset = crate::update::pick_asset(kind, &rel.assets).cloned();
-                    let text = format!("Oval {v} está disponible (tenés {}). ¿Querés actualizar?", env!("CARGO_PKG_VERSION"));
+                    let text = lf!("Oval {v} está disponible (tenés {}). ¿Querés actualizar?", "Oval {v} is available (you have {}). Update now?", env!("CARGO_PKG_VERSION"));
                     let (items, foot) = match (kind, asset) {
                         (crate::update::Kind::Flatpak, _) => (
                             vec![Self::item("close", "Entendido", "", true)],
-                            format!("Instalado con Flatpak: actualiza con «flatpak update {}» o desde tu tienda de apps.", crate::update::FLATPAK_ID),
+                            lf!("Instalado con Flatpak: actualiza con «flatpak update {}» o desde tu tienda de apps.", "Installed with Flatpak: update with «flatpak update {}» or from your app store.", crate::update::FLATPAK_ID),
                         ),
                         (_, Some(_)) => (
                             vec![
-                                Self::item("update:install:go", "Actualizar ahora", "se reinicia al terminar", true),
-                                Self::item("close", "Ahora no", "", false),
+                                Self::item("update:install:go", tl!("Actualizar ahora", "Update now"), tl!("se reinicia al terminar", "restarts when done"), true),
+                                Self::item("close", tl!("Ahora no", "Not now"), "", false),
                             ],
                             String::new(),
                         ),
                         (_, None) => (
                             vec![
-                                Self::item(&format!("update:page:{}", rel.html_url), "Abrir la descarga", "", true),
-                                Self::item("close", "Ahora no", "", false),
+                                Self::item(&format!("update:page:{}", rel.html_url), tl!("Abrir la descarga", "Open the download"), "", true),
+                                Self::item("close", tl!("Ahora no", "Not now"), "", false),
                             ],
                             String::new(),
                         ),
                     };
                     c.release = Some(rel);
-                    c.open_sheet("update", "Nueva versión", text, items, &foot);
+                    c.open_sheet("update", tl!("Nueva versión", "New version"), text, items, &foot);
                 }
-                Ok(_) if manual => c.toast("Estás en la última versión", false),
-                Err(e) if manual => c.toast(format!("No se pudo buscar actualizaciones: {e}"), true),
+                Ok(_) if manual => c.toast(tl!("Estás en la última versión", "You are on the latest version"), false),
+                Err(e) if manual => c.toast(lf!("No se pudo buscar actualizaciones: {e}", "Could not check for updates: {e}"), true),
                 _ => {}
             });
         });
@@ -1240,12 +1299,12 @@ impl Ctl {
     fn install_update(&mut self, _go: String) {
         let Some(rel) = self.release.clone() else { return };
         let Some(asset) = crate::update::pick_asset(crate::update::kind(), &rel.assets).cloned() else { return };
-        self.toast("Descargando la actualización…", false);
+        self.toast(tl!("Descargando la actualización…", "Downloading the update…"), false);
         async_runtime::spawn(async move {
             let r = crate::update::install(&rel, &asset).await;
             later(move |c| match r {
                 Ok(exe) => {
-                    c.toast("Actualizado. Reiniciando…", false);
+                    c.toast(tl!("Actualizado. Reiniciando…", "Updated. Restarting…"), false);
                     let _ = std::process::Command::new(exe).env("OVAL_UPDATED", "1").spawn();
                     let _ = slint::quit_event_loop();
                 }
@@ -1274,15 +1333,15 @@ impl Ctl {
 
     fn install_ai(&mut self) {
         if crate::enhance::ai_installed() {
-            self.toast("Los mejoradores IA ya están instalados", false);
+            self.toast(tl!("Los mejoradores IA ya están instalados", "The AI enhancers are already installed"), false);
             return;
         }
-        self.toast("Instalando mejoradores IA…", false);
+        self.toast(tl!("Instalando mejoradores IA…", "Installing AI enhancers…"), false);
         let app = self.app.clone();
         async_runtime::spawn(async move {
             let r = crate::enhance::install_ai(&app).await;
             later(move |c| match r {
-                Ok(()) => c.toast("Mejoradores IA instalados", false),
+                Ok(()) => c.toast(tl!("Mejoradores IA instalados", "AI enhancers installed"), false),
                 Err(e) => c.toast(e, true),
             });
         });
@@ -1291,7 +1350,7 @@ impl Ctl {
     fn import_cookies(&mut self) {
         async_runtime::spawn(async move {
             let Some(f) = rfd::AsyncFileDialog::new()
-                .set_title("Importar cookies.txt (formato Netscape)")
+                .set_title(tl!("Importar cookies.txt (formato Netscape)", "Import cookies.txt (Netscape format)"))
                 .add_filter("cookies.txt", &["txt"])
                 .pick_file()
                 .await
@@ -1301,7 +1360,7 @@ impl Ctl {
             let ok = cookies_file_valid(f.path());
             later(move |c| {
                 if !ok {
-                    c.toast("Ese archivo no es un cookies.txt (Netscape)", true);
+                    c.toast(tl!("Ese archivo no es un cookies.txt (Netscape)", "That file is not a cookies.txt (Netscape)"), true);
                     return;
                 }
                 // Kept in Oval's folder: yt-dlp rewrites the jar it is given.
@@ -1309,9 +1368,9 @@ impl Ctl {
                 match dest.map(|d| std::fs::copy(f.path(), &d).map(|_| d)) {
                     Some(Ok(d)) => {
                         settings::update(&c.app, |s| s.cookies = Some(d));
-                        c.toast("Cookies importadas", false);
+                        c.toast(tl!("Cookies importadas", "Cookies imported"), false);
                     }
-                    _ => c.toast("No se pudieron copiar las cookies", true),
+                    _ => c.toast(tl!("No se pudieron copiar las cookies", "Could not copy the cookies"), true),
                 }
             });
         });
@@ -1470,7 +1529,7 @@ impl Ctl {
         ui.set_count_lead(lead.into());
         ui.set_count_rest(rest.into());
         ui.set_search_placeholder(
-            if self.channel.loading { "Buscando vídeos…" } else { "Buscar en el canal" }.into(),
+            if self.channel.loading { tl!("Buscando vídeos…", "Looking for videos…") } else { tl!("Buscar", "Search") }.into(),
         );
         ui.set_selected(sel as i32);
         ui.set_channel_loading(self.channel.loading);
@@ -1505,7 +1564,7 @@ impl Ctl {
                 off: e.off,
                 have: e.have,
                 partial: e.partial && !e.have,
-                tag: if e.have { "Ya descargado" } else { "A medias · se continúa" }.into(),
+                tag: if e.have { tl!("Ya descargado", "Downloaded") } else { tl!("A medias · se continúa", "Partial · resumes") }.into(),
                 used: true,
             }
         };
@@ -1591,7 +1650,7 @@ impl Ctl {
         let folder = self.channel.name.clone();
         self.app.state::<Queue>().add(&self.app, items, self.mode(), q.as_deref(), folder.as_deref(), false);
         self.set_tab("link");
-        self.toast(format!("{n} {} en cola", if n == 1 { "vídeo" } else { "vídeos" }), false);
+        self.toast(lf!("{n} {} en cola", "{n} {} queued", if n == 1 { tl!("vídeo", "video") } else { tl!("vídeos", "videos") }), false);
     }
 
     // ---------------------------------------------------------- on disk
@@ -1629,13 +1688,12 @@ impl Ctl {
                 if announce && (have > 0 || partial > 0) {
                     let mut parts = Vec::new();
                     if have > 0 {
-                        parts.push(format!(
-                            "{have} {} (en amarillo)",
-                            if have == 1 { "ya está descargado" } else { "ya están descargados" }
+                        parts.push(lf!("{have} {} (en amarillo)", "{have} {} (in yellow)",
+                            if have == 1 { tl!("ya está descargado", "already downloaded") } else { tl!("ya están descargados", "already downloaded") }
                         ));
                     }
                     if partial > 0 {
-                        parts.push(format!("{partial} a medias, se continúan"));
+                        parts.push(lf!("{partial} a medias, se continúan", "{partial} partial, will resume"));
                     }
                     c.toast(parts.join(" · "), false);
                 }
@@ -1752,6 +1810,7 @@ fn icon_path(name: &str) -> &'static str {
         "bolt" => "M13 3L5.5 13.5h5.5l-1 7.5 7.5-10.5h-5.5z",
         "sparkle" => "M12 3.5l1.9 5.6 5.6 1.9-5.6 1.9-1.9 5.6-1.9-5.6-5.6-1.9 5.6-1.9z M19 16v4M17 18h4",
         "cookie" => "M12 3a9 9 0 1 0 9 9 3 3 0 0 1-3-3 3 3 0 0 1-3-3 3 3 0 0 1-3-3z M9 11h.1M14 15h.1M9 16h.1",
+        "globe" => "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M3 12h18 M12 3a13 13 0 0 1 0 18 M12 3a13 13 0 0 0 0 18",
         "speaker" => "M4 9.5h3.5L12 6v12l-4.5-3.5H4z M15.5 9a4 4 0 0 1 0 6 M18 6.5a7.5 7.5 0 0 1 0 11",
         "refresh" => "M19.5 12a7.5 7.5 0 1 1-2.2-5.3 M19.5 4.5v4.5h-4.5",
         _ => "",
@@ -1769,9 +1828,9 @@ fn clipboard_text() -> Option<String> {
 /// What to tell the user when a profile listed nothing.
 fn no_videos_hint(url: &str) -> String {
     if logic::instagram_profile(url).is_some() {
-        "Instagram no mostró publicaciones: puede requerir sesión (importa cookies.txt) o el perfil es privado".into()
+        tl!("Instagram no mostró publicaciones: puede requerir sesión (importa cookies.txt) o el perfil es privado", "Instagram showed no posts: it may need a session (import cookies.txt) or the profile is private").into()
     } else {
-        "No se encontraron vídeos".into()
+        tl!("No se encontraron vídeos", "No videos found").into()
     }
 }
 
@@ -1779,12 +1838,12 @@ fn channel_error_hint(url: &str, e: &str) -> String {
     if logic::instagram_profile(url).is_some() && crate::social::profile(url).is_none() {
         let low = e.to_lowercase();
         if low.contains("unable to extract") {
-            return "El lector de perfiles de Instagram de yt-dlp está roto ahora mismo. Pega enlaces de publicaciones en Enlace (con cookies.txt si piden sesión).".into();
+            return tl!("El lector de perfiles de Instagram de yt-dlp está roto ahora mismo. Pega enlaces de publicaciones en Enlace (con cookies.txt si piden sesión).", "yt-dlp's Instagram profile reader is broken right now. Paste post links under Link (with cookies.txt if they ask for a session).").into();
         }
-        if low.contains("empty media") || low.contains("login") || low.contains("sesión") || low.contains("cookies") || low.contains("rate") {
-            return "Instagram pide iniciar sesión para listar el perfil. Pega enlaces de publicaciones sueltas en Enlace.".into();
+        if low.contains("empty media") || low.contains("login") || low.contains("sign in") || low.contains("sesión") || low.contains("cookies") || low.contains("rate") {
+            return tl!("Instagram pide iniciar sesión para listar el perfil. Pega enlaces de publicaciones sueltas en Enlace.", "Instagram asks to sign in to list the profile. Paste single post links under Link.").into();
         }
-        return format!("Instagram: {e}. Puedes pegar enlaces de publicaciones sueltas en Enlace.");
+        return lf!("Instagram: {e}. Puedes pegar enlaces de publicaciones sueltas en Enlace.", "Instagram: {e}. You can paste single post links under Link.");
     }
     e.to_string()
 }
@@ -2014,7 +2073,7 @@ fn wire(ui: &AppWindow) {
             with(move |c| {
                 let Some(url) = logic::normalize_url(&text) else {
                     c.shake("live");
-                    c.toast("Eso no parece un enlace", true);
+                    c.toast(tl!("Eso no parece un enlace", "That does not look like a link"), true);
                     return;
                 };
                 c.start_recording(&url);
@@ -2042,6 +2101,7 @@ fn wire(ui: &AppWindow) {
         }
     });
     ui.on_link_edited(|t| with(move |c| c.probe_tracks(&t)));
+    ui.global::<crate::L>().set_en(crate::i18n::en());
     ui.on_live_edited(|t| with(move |c| c.live_theme(&t)));
     ui.on_channel_edited(|_| with(|c| c.sync_channel_tools()));
     ui.on_pick_section({
@@ -2106,7 +2166,7 @@ fn wire(ui: &AppWindow) {
         // The bin deletes the file; the x only takes it off the list.
         with(move |c| match c.app.state::<Queue>().delete_file(&c.app, id as u64) {
             Ok(()) => {
-                c.toast("Video enviado a la papelera", false);
+                c.toast(tl!("Video enviado a la papelera", "Video moved to the trash"), false);
                 c.mark_downloaded(false);
             }
             Err(e) => c.toast(e, true),
@@ -2131,11 +2191,11 @@ fn wire(ui: &AppWindow) {
             let app = c.app.clone();
             async_runtime::spawn(async move {
                 let start = Some(downloads::download_root(&app));
-                let Some(path) = crate::pick_folder(&app, "Carpeta de descargas", start).await else { return };
+                let Some(path) = crate::pick_folder(&app, tl!("Carpeta de descargas", "Download folder"), start).await else { return };
                 settings::update(&app, |s| s.folder = Some(path.clone()));
                 later(move |c| {
                     c.render_folder();
-                    c.toast(format!("Se guardará en {}", path.display()), false);
+                    c.toast(lf!("Se guardará en {}", "Will be saved to {}", path.display()), false);
                 });
             });
         })
@@ -2143,57 +2203,6 @@ fn wire(ui: &AppWindow) {
     ui.on_clear_finished(|| with(|c| c.app.state::<Queue>().clear_finished(&c.app)));
     ui.on_less({ let w = w.clone(); move || step(&w, -1) });
     ui.on_more({ let w = w.clone(); move || step(&w, 1) });
-    ui.on_compress({
-        let w = w.clone();
-        move || {
-            let Some(ui) = w() else { return };
-            ui.set_compress_busy(true);
-            ui.set_compress_label("Reduciendo…".into());
-            ui.set_compress_status("Elegí un video. Se creará una copia MP4 más liviana; el original se conserva.".into());
-            with(|c| {
-                let app = c.app.clone();
-                async_runtime::spawn(async move {
-                    let picked = rfd::AsyncFileDialog::new()
-                        .set_title("Reducir peso de un video")
-                        .add_filter("Videos", &["mp4", "mkv", "mov", "webm", "avi", "m4v", "mpeg", "mpg", "wmv", "ts"])
-                        .pick_file()
-                        .await;
-                    let result = match picked {
-                        None => Ok(None),
-                        Some(f) => match crate::tools::ensure(&app).await {
-                            Ok(t) => crate::compression::compress(&t.ffmpeg(), f.path()).await.map(Some),
-                            Err(e) => Err(e),
-                        },
-                    };
-                    later(move |c| {
-                        let Some(ui) = c.ui() else { return };
-                        ui.set_compress_busy(false);
-                        ui.set_compress_label("Reducir video".into());
-                        match result {
-                            Ok(None) => ui.set_compress_status("".into()),
-                            Ok(Some(v)) => {
-                                let num = |k: &str| v.get(k).and_then(Value::as_f64).unwrap_or(0.0);
-                                ui.set_compress_status(
-                                    format!(
-                                        "{} → {} · {}% menos. Guardado junto al original.",
-                                        logic::bytes(num("originalBytes")),
-                                        logic::bytes(num("outputBytes")),
-                                        num("savedPercent").round()
-                                    )
-                                    .into(),
-                                );
-                                c.toast("Video liviano guardado", false);
-                            }
-                            Err(e) => {
-                                ui.set_compress_status(e.into());
-                                c.toast("No se creó una copia", true);
-                            }
-                        }
-                    });
-                });
-            });
-        }
-    });
     ui.on_escape(|| {});
 }
 
