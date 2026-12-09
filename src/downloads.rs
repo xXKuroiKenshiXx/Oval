@@ -569,6 +569,13 @@ async fn run_job(app: &AppHandle, id: u64, run: u64) -> Result<(), String> {
     ]
     .map(String::from)
     .to_vec();
+    {
+        let s = settings::get(app);
+        let n = fragments(&s.profile, s.concurrency);
+        if let Some(i) = args.iter().position(|a| a == "--concurrent-fragments") {
+            args[i + 1] = n.to_string();
+        }
+    }
     args.push("-P".into());
     args.push(format!("home:{}", dir.display()));
     args.push("-P".into());
@@ -721,6 +728,18 @@ fn clip_args(args: &mut Vec<String>, section: Section, precise: bool) {
     if precise {
         args.push("--force-keyframes-at-cuts".into());
     }
+}
+
+/// Connections per download for a performance profile, under a global cap
+/// shared by all parallel downloads: "light" (2 each, 8 total) for weak
+/// networks, "balanced" (8 each, 32 total), "max" (16 each, 64 total).
+pub fn fragments(profile: &str, parallel: u32) -> u32 {
+    let (each, cap) = match profile {
+        "light" => (2, 8),
+        "max" => (16, 64),
+        _ => (8, 32),
+    };
+    each.min((cap / parallel.max(1)).max(1))
 }
 
 /// Swaps in the container / audio format the user picked. MKV takes any
@@ -1456,6 +1475,17 @@ mod tests {
         let mut a = audio_args(None);
         apply_formats(&mut a, Mode::Audio, "mp4", "exe");
         assert_eq!(value(&a, "--audio-format"), "mp3", "unknown values fall back");
+    }
+
+    #[test]
+    fn connection_cap_is_global() {
+        assert_eq!(fragments("balanced", 3), 8, "default unchanged from 0.5.x");
+        assert_eq!(fragments("balanced", 8), 4, "8 parallel share 32 connections");
+        assert_eq!(fragments("light", 1), 2);
+        assert_eq!(fragments("light", 8), 1);
+        assert_eq!(fragments("max", 4), 16);
+        assert_eq!(fragments("max", 8), 8);
+        assert_eq!(fragments("whatever", 0), 8);
     }
 
     #[test]

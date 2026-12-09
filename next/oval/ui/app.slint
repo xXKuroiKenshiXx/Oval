@@ -1593,11 +1593,13 @@ export component AppWindow inherits Window {
                 TouchArea { clicked => { root.menu-open = false; } }
             }
             if menu-open: menu := Rectangle {
-                property <length> mw: max(150 * UI.u, 230 * UI.u);
+                property <length> mw: 270 * UI.u;
                 property <bool> above: root.menu-ctx == "channel";
                 property <length> anchor-y: root.menu-ctx == "channel" ? 572 * UI.u : 204 * UI.u + 32 * UI.u;
                 width: mw;
-                height: ml.preferred-height;
+                // Tall menus (quality + format + profile) scroll inside the oval.
+                height: min(ml.preferred-height, 330 * UI.u);
+                clip: true;
                 x: (parent.width - self.width) / 2;
                 y: above ? anchor-y - self.height - 8 * UI.u : anchor-y + 8 * UI.u;
                 border-radius: 22 * UI.u;
@@ -1612,7 +1614,9 @@ export component AppWindow inherits Window {
                 opacity: in-anim ? 1 : 0;
                 animate opacity { duration: 280ms; easing: Ease.out; }
                 TouchArea { }
+                Flickable { width: parent.width; height: parent.height; viewport-height: ml.preferred-height; viewport-width: self.width;
                 ml := VerticalLayout {
+                    width: parent.width;
                     padding: 6 * UI.u;
                     Text {
                         height: 26 * UI.u;
@@ -1668,6 +1672,7 @@ export component AppWindow inherits Window {
                         }
                         mi := Hover { clicked => { root.menu-pick(m.value); } }
                     }
+                }
                 }
             }
         }

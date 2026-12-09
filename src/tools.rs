@@ -292,6 +292,7 @@ async fn install(
         }
     }
 
+    verify(url, &bytes).await?;
     let dest = dest.to_path_buf();
     let tar_xz = url.ends_with(".tar.xz");
     tokio::task::spawn_blocking(move || -> Result<(), String> {
@@ -304,6 +305,65 @@ async fn install(
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+/// Where each project publishes the SHA-256 of a release asset.
+fn checksum_url(url: &str) -> Option<String> {
+    let (base, name) = url.rsplit_once('/')?;
+    if url.contains("/yt-dlp/yt-dlp/") {
+        Some(format!("{base}/SHA2-256SUMS"))
+    } else if url.contains("/yt-dlp/FFmpeg-Builds/") {
+        Some(format!("{base}/checksums.sha256"))
+    } else if url.contains("/denoland/deno/") {
+        Some(format!("{base}/{name}.sha256sum"))
+    } else {
+        None
+    }
+}
+
+/// The hash for `name` in a sums file: the "hash  name" line, or, for a
+/// single-asset file (Deno prints Get-FileHash output), its only hash.
+fn expected_hash(sums: &str, name: &str) -> Option<String> {
+    let is_hash = |w: &str| w.len() == 64 && w.bytes().all(|b| b.is_ascii_hexdigit());
+    for line in sums.lines() {
+        let mut parts = line.split_whitespace();
+        if let (Some(h), Some(n)) = (parts.next(), parts.next()) {
+            if is_hash(h) && n.trim_start_matches('*') == name {
+                return Some(h.to_ascii_lowercase());
+            }
+        }
+    }
+    let all: Vec<&str> = sums
+        .split(|c: char| !c.is_ascii_hexdigit())
+        .filter(|w| is_hash(w))
+        .collect();
+    (all.len() == 1).then(|| all[0].to_ascii_lowercase())
+}
+
+/// Refuses an engine archive whose SHA-256 does not match the one its
+/// project published. Nothing is extracted from a mismatching download.
+async fn verify(url: &str, bytes: &[u8]) -> Result<(), String> {
+    use sha2::{Digest, Sha256};
+    let Some(sums_url) = checksum_url(url) else {
+        return Err(format!("Sin suma de verificación conocida para {url}"));
+    };
+    let sums = client()
+        .get(&sums_url)
+        .send()
+        .await
+        .and_then(|r| r.error_for_status())
+        .map_err(|e| format!("No se pudo verificar la descarga: {e}"))?
+        .text()
+        .await
+        .map_err(|e| e.to_string())?;
+    let name = url.rsplit('/').next().unwrap_or_default();
+    let want = expected_hash(&sums, name).ok_or("La suma publicada no incluye este archivo")?;
+    let got: String = Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect();
+    if got == want {
+        Ok(())
+    } else {
+        Err("La descarga del motor no coincide con la suma publicada; no se instaló".into())
+    }
 }
 
 /// Where an archive entry lands: FFmpeg's `.../bin/x` becomes `x`.
@@ -411,8 +471,23 @@ fn which(exe: &str) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
-    use super::entry_path;
+    use super::{checksum_url, entry_path, expected_hash};
     use std::path::Path;
+
+    #[test]
+    fn checksum_sources_and_parsing() {
+        assert_eq!(
+            checksum_url("https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_win.zip").unwrap(),
+            "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS"
+        );
+        assert!(checksum_url("https://example.com/x.zip").is_none());
+        let h = "f5b1b60670e58b85079603c2c86e4a55ca71f50247061322ed7eec193dd65ea5";
+        let sums = format!("ff524d2f4765d60ad5c34b09516bbfcd33a9870b698649c12b22af56e2fbc117  yt-dlp_win_arm64.zip\n{h}  yt-dlp_win.zip\n");
+        assert_eq!(expected_hash(&sums, "yt-dlp_win.zip").as_deref(), Some(h));
+        assert_eq!(expected_hash(&sums, "other.zip"), None, "two hashes, no name match");
+        let deno = format!("Algorithm : SHA256\nHash      : {}\nPath      : C:\\a\\deno.zip", h.to_uppercase());
+        assert_eq!(expected_hash(&deno, "deno.zip").as_deref(), Some(h));
+    }
 
     #[test]
     fn archive_paths_are_flattened_and_safe() {

@@ -23,6 +23,7 @@ tokio = { version = "1", features = ["process", "io-util", "sync", "time", "fs",
 dirs = "6"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "json"] }
 futures-util = "0.3"
+sha2 = "0.10"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 trash = "5"
 tiny_http = "0.12"

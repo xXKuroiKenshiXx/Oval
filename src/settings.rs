@@ -17,6 +17,8 @@ pub struct Settings {
     /// A Netscape cookies.txt exported by the user, passed to yt-dlp. Oval
     /// never asks for or stores passwords.
     pub cookies: Option<PathBuf>,
+    /// Performance profile: "light", "balanced" (default) or "max".
+    pub profile: String,
 }
 
 impl Default for Settings {
@@ -27,6 +29,7 @@ impl Default for Settings {
             container: "mp4".into(),
             audio_format: "mp3".into(),
             cookies: None,
+            profile: "balanced".into(),
         }
     }
 }

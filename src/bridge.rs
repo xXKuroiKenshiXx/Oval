@@ -45,9 +45,23 @@ pub fn start(app: AppHandle) {
     };
     let _ = PORT.set(port);
     std::thread::spawn(move || {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::sync::Arc;
+        // A flood of requests must not become a flood of threads.
+        const MAX_IN_FLIGHT: usize = 16;
+        let busy = Arc::new(AtomicUsize::new(0));
         for request in server.incoming_requests() {
+            if busy.fetch_add(1, Ordering::AcqRel) >= MAX_IN_FLIGHT {
+                busy.fetch_sub(1, Ordering::AcqRel);
+                respond(request, 503, json!({ "error": "Oval está ocupado" }));
+                continue;
+            }
             let app = app.clone();
-            std::thread::spawn(move || handle(&app, request));
+            let busy = busy.clone();
+            std::thread::spawn(move || {
+                handle(&app, request);
+                busy.fetch_sub(1, Ordering::AcqRel);
+            });
         }
     });
 }

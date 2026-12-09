@@ -8,6 +8,8 @@
 - El tamaño guardado nunca es el de minimizado: se acabó la ventana invisible de 0.5.x.
 - Formatos MKV y WebM; audio M4A, Opus, WAV y FLAC (sin pérdida desde la fuente, no la mejoran).
 - Importar cookies.txt para sitios que piden sesión. Oval no pide ni guarda contraseñas.
+- Perfiles de rendimiento (red lenta, equilibrado, máximo) con un tope global de conexiones.
+- Las descargas de yt-dlp, FFmpeg y Deno se verifican con su SHA-256 publicado antes de instalarse.
 - Limitación: listar perfiles de Instagram depende de yt-dlp, que hoy lo marca como roto.
 
 ## [0.5.5] - 2026-11-30

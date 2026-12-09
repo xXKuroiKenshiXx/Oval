@@ -27,6 +27,7 @@ tauri-plugin-clipboard-manager = "2"
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "json"] }
 futures-util = "0.3"
+sha2 = "0.10"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 trash = "5"
 tauri-plugin-dialog = "2"

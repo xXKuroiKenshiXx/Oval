@@ -18,9 +18,9 @@ Branch: oval-next. Delivery: ask-on-risk. Runner: cargo test (new crates under n
 - T3 S4 inline: engine reused via oval-host shim — done (a30a4a8)
 - T4 S2 inline: full UI port, elliptical window, E2E — done (a30a4a8)
 - T5 inline: containers, audio formats, cookies.txt — done (915b1a9)
-- T6 pending: performance profiles + global connection cap
-- T7 pending: engine download hashes, bridge token, streamed archives (audit 2-7)
-- T8 pending: download-speed benchmarks 1/3/8 parallel vs 0.5.5; Linux build check
+- T6 inline: profiles light/balanced/max with global connection cap — done
+- T7 inline: SHA-256 verification of engine archives, bridge thread cap — done; bridge token not done (breaks the published extension; same-user processes could read it anyway); archives still buffered in RAM
+- T8 partial: speed 480p balanced: 1 = 41 MB/11 s, 3 = 136 MB/12 s (11.3 MB/s), 8 = 217 MB/15 s (14.4 MB/s). 0.5.5 uses the same yt-dlp args (8 fragments), not driven headless. Linux build not checked.
 - T9 pending: Instagram profile listing (blocked: yt-dlp 2026.12.06 marks instagram:user broken)
 
 ## Log
@@ -28,3 +28,4 @@ Branch: oval-next. Delivery: ask-on-risk. Runner: cargo test (new crates under n
 - L2 (2026-12-09): Stage 1 done: docs/next/audit.md, docs/next/baseline.md.
 - L3 (2026-12-09): user: "okey arranca hacer el nuevo oval 0.6 creo"
 - L4 2026-12-09: user: "hace todo proba todo y que funcione todas las funciones … y que el ovalo sea un ovalo". Ellipse verified at 1000x600 (screenshot) and click-through follows it. Release: 13.8 MB exe, 93 MB WS idle vs 374 MB for 0.5.5, window in 189 ms. E2E: tabs, link download, menu, channel grid (138 Blender Studio videos, virtualized scroll), resize reset, click-through all pass.
+- L5 2026-12-09: user: "Sí, seguí". Hashes verified against live yt-dlp SHA2-256SUMS; bridge: 403 without header and for web origins, 40 parallel requests OK; menu now scrolls inside the oval.

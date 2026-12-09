@@ -687,6 +687,21 @@ impl Ctl {
                     note: (*n).into(),
                     on: *v == fmt_cur,
                 })
+                .chain(
+                    [
+                        ("light", "Red lenta", "2 por descarga, 8 en total"),
+                        ("balanced", "Equilibrado", "8 por descarga, 32 en total"),
+                        ("max", "Máximo", "16 por descarga, 64 en total"),
+                    ]
+                    .iter()
+                    .filter(|_| key != "live")
+                    .map(|(v, l, n)| MenuItem {
+                        value: format!("profile:{v}").into(),
+                        label: format!("Perfil {l}").into(),
+                        note: (*n).into(),
+                        on: s.profile == *v,
+                    }),
+                )
                 .chain(std::iter::once(match &s.cookies {
                     Some(p) => MenuItem {
                         value: "cookies:clear".into(),
@@ -697,7 +712,7 @@ impl Ctl {
                     None => MenuItem {
                         value: "cookies:import".into(),
                         label: "Importar cookies.txt…".into(),
-                        note: "para sitios con sesión (Instagram)".into(),
+                        note: "sitios con sesión".into(),
                         on: false,
                     },
                 }))
@@ -733,6 +748,9 @@ impl Ctl {
             if fmt == "wav" || fmt == "flac" {
                 self.toast("Sin pérdida desde aquí: la calidad sigue siendo la del sitio", false);
             }
+        } else if let Some(p) = value.strip_prefix("profile:") {
+            let p = p.to_string();
+            settings::update(&self.app, |s| s.profile = p.clone());
         } else if value == "cookies:clear" {
             settings::update(&self.app, |s| s.cookies = None);
             self.toast("Cookies quitadas", false);
