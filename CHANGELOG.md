@@ -14,6 +14,7 @@
 - Removed the "Reducir video" tool; centered footer; knock sound on selection.
 - Spanish and English, following the system by default; menu notes sit under their option so nothing is cut.
 - Badges and colors for Vimeo, Odysee, Rutube, VK, Niconico, Bilibili, PeerTube and more; their channel and live links open the right tab. Public Vimeo videos download again.
+- New round icon with the X, also on the taskbar.
 
 ### Oval Next (0.6.0, rama oval-next, en pruebas)
 - App nativa en Rust + Slint, sin WebView: ~93 MB de RAM en reposo frente a ~374 MB de 0.5.5, ventana en ~0,2 s.
