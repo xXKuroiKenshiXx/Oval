@@ -1099,6 +1099,9 @@ impl Ctl {
             Some(p) => {
                 let [_, r, g, b] = p.rgb.to_be_bytes();
                 ui.set_live_color(slint::Color::from_rgb_u8(r, g, b));
+                let light = 0.299 * f32::from(r) + 0.587 * f32::from(g) + 0.114 * f32::from(b) > 150.0;
+                let ink = if light { slint::Color::from_rgb_u8(11, 21, 18) } else { slint::Color::from_rgb_u8(255, 255, 255) };
+                ui.set_live_ink(ink);
                 ui.set_live_icon(p.icon.into());
                 ui.set_live_name(p.name.into());
             }

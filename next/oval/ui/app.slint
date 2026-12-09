@@ -959,6 +959,7 @@ export component AppWindow inherits Window {
     callback sheet-pick(string);
     callback live-edited(string);
     in property <color> live-color: Theme.red;
+    in property <color> live-ink: #fff;
     in property <string> live-name;
     in property <string> live-icon;
     in property <bool> sheet-art;
@@ -1453,7 +1454,7 @@ export component AppWindow inherits Window {
                     placeholder: (L.en ? "Twitch, Kick, YouTube or TikTok stream…" : "Directo de Twitch, Kick, YouTube, TikTok…");
                     rec: true;
                     accent: root.live-name == "" ? Theme.red : root.live-color;
-                    accent-ink: root.live-name == "Kick" || root.live-name == "TikTok" || root.live-name == "X" ? #0b1512 : #fff;
+                    accent-ink: root.live-name == "" ? #fff : root.live-ink;
                     edited(t) => { root.live-edited(t); }
                     text <=> root.live-text;
                     shake-tick: root.shake-live;

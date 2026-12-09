@@ -81,7 +81,7 @@ pub async fn list(app: &tauri::AppHandle, url: &str) -> Result<Vec<AudioTrack>, 
         .map(String::from)
         .to_vec();
     args.extend(crate::downloads::youtube_args(url));
-    let probe: Probe = crate::extras::dump_json(app, args, url).await?;
+    let probe: Probe = crate::extras::dump_json(app, args, &crate::downloads::engine_url(url)).await?;
     Ok(tracks(&probe.formats))
 }
 
@@ -92,7 +92,7 @@ pub async fn inspect(app: &tauri::AppHandle, url: &str) -> Result<Info, String> 
         .map(String::from)
         .to_vec();
     args.extend(crate::downloads::youtube_args(url));
-    let probe: Probe = crate::extras::dump_json(app, args, url).await?;
+    let probe: Probe = crate::extras::dump_json(app, args, &crate::downloads::engine_url(url)).await?;
     let mut i = info(&probe.formats);
     i.duration = probe.duration;
     Ok(i)

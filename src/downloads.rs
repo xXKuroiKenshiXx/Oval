@@ -615,6 +615,24 @@ fn retry_if_blocked(app: &AppHandle, id: u64) {
 
 /// yt-dlp does not know this page: look for the video in it and retry once.
 #[cfg(desktop)]
+/// Where the engine should read a link from. Vimeo's watch page asks for an
+/// account even for public videos; the embedded player does not.
+pub(crate) fn engine_url(url: &str) -> String {
+    let Some(rest) = url.split_once("vimeo.com/").filter(|(host, _)| host.ends_with("//") || host.ends_with("//www.")).map(|r| r.1) else {
+        return url.to_string();
+    };
+    let mut parts = rest.split(['?', '#']).next().unwrap_or_default().trim_end_matches('/').split('/');
+    let id = parts.next().unwrap_or_default();
+    let hash = parts.next();
+    if id.is_empty() || !id.bytes().all(|b| b.is_ascii_digit()) || parts.next().is_some() {
+        return url.to_string();
+    }
+    match hash {
+        Some(h) => format!("https://player.vimeo.com/video/{id}?h={h}"),
+        None => format!("https://player.vimeo.com/video/{id}"),
+    }
+}
+
 async fn sniff_unsupported(app: &AppHandle, id: u64) {
     let page = queue(app).update(app, id, |j| {
         let unknown = j.status == Status::Error && j.error.as_deref() == Some(unsupported()) && !j.sniffed;
@@ -791,7 +809,7 @@ async fn run_job(app: &AppHandle, id: u64, run: u64) -> Result<(), String> {
             args.push(url);
             found.media
         }
-        None => url,
+        None => engine_url(&url),
     };
     args.push("--".into());
     args.push(url);

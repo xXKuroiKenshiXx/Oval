@@ -153,7 +153,38 @@ pub fn platform(url: &str) -> Option<Platform> {
     } else if is("bilibili.com") || is("b23.tv") {
         p("Bilibili", 0xfb7299, "M5 7h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z M8 3l3 4M16 3l-3 4 M8 12v2M16 12v2")
     } else {
-        None
+        const PLAY: &str = "M5 5h14v14H5z M10 9l5 3-5 3z";
+        const OTHERS: &[(&str, &str, u32)] = &[
+            ("vimeo.com", "Vimeo", 0x1ab7ea),
+            ("dailymotion.com", "Dailymotion", 0x00aaff),
+            ("rumble.com", "Rumble", 0x85c742),
+            ("odysee.com", "Odysee", 0xef4056),
+            ("rutube.ru", "Rutube", 0x14b8c8),
+            ("vk.com", "VK", 0x3f8ae0),
+            ("vkvideo.ru", "VK", 0x3f8ae0),
+            ("nicovideo.jp", "Niconico", 0xb8b8c0),
+            ("acfun.cn", "AcFun", 0xfd4c5d),
+            ("youku.com", "Youku", 0x1ebeff),
+            ("douyu.com", "Douyu", 0xff7a00),
+            ("huya.com", "Huya", 0xffa800),
+            ("douyin.com", "Douyin", 0xfe2c55),
+            ("chzzk.naver.com", "CHZZK", 0x00ffa3),
+            ("sooplive.co.kr", "SOOP", 0x3d9cff),
+            ("picarto.tv", "Picarto", 0x35c07a),
+            ("bigo.tv", "Bigo", 0x00d0c0),
+            ("trovo.live", "Trovo", 0x19d66b),
+        ];
+        let found = OTHERS.iter().find(|o| is(o.0));
+        // PeerTube has no single domain: its addresses give it away.
+        let peertube = ["/videos/watch/", "/c/", "/a/", "/w/"]
+            .iter()
+            .any(|m| url.contains(m))
+            && (host.contains("tube") || url.contains("/videos"));
+        match found {
+            Some(&(_, name, rgb)) => p(name, rgb, PLAY),
+            None if peertube => p("PeerTube", 0xf1680d, PLAY),
+            None => None,
+        }
     }
 }
 
@@ -184,7 +215,22 @@ pub fn is_collection(url: &str) -> bool {
             .is_match(path)
             && !has_clip;
     }
-    instagram_profile(url).is_some() || crate::social::profile(url).is_some()
+    let page = |p: &str| Regex::new(p).unwrap().is_match(path);
+    match host.as_str() {
+        "vimeo.com" => page(r"^/(channels|showcase)/[^/]+/?$"),
+        "dailymotion.com" => page(r"^/playlist/[^/]+/?$"),
+        "rumble.com" => page(r"^/(c|user)/[^/]+(/videos)?/?$"),
+        "odysee.com" => page(r"^/@[^/]+/?$"),
+        "rutube.ru" => page(r"^/channel/\d+"),
+        "nicovideo.jp" => page(r"^/user/\d+(/video)?/?$"),
+        "space.bilibili.com" => page(r"^/\d+"),
+        _ => {
+            // PeerTube instances: /c/channel and /a/account
+            page(r"^/[ca]/[^/]+/videos/?$")
+                || instagram_profile(url).is_some()
+                || crate::social::profile(url).is_some()
+        }
+    }
 }
 
 /// `isLive`: live channels go to "Directo".
@@ -203,6 +249,13 @@ pub fn is_live(url: &str) -> bool {
         "youtube.com" => re(r"/live(/|$)"),
         "tiktok.com" => re(r"^/@[^/]+/live$"),
         "instagram.com" => re(r"/live$"),
+        "live.bilibili.com" => re(r"^/\d+$"),
+        "douyu.com" | "huya.com" => re(r"^/\w+$"),
+        "live.nicovideo.jp" => re(r"^/watch/lv\d+$"),
+        "chzzk.naver.com" => re(r"^/live/\w+$"),
+        "play.sooplive.co.kr" => re(r"^/\w+(/\d+)?$"),
+        "picarto.tv" | "trovo.live" => re(r"^/(s/)?\w+$"),
+        "bigo.tv" => re(r"^/\w+$"),
         _ => false,
     }
 }
@@ -213,7 +266,7 @@ pub fn channel_sections(url: Option<&str>) -> Vec<(&'static str, &'static str)> 
     if host == "kick.com" || host == "twitch.tv" {
         vec![("videos", tl!("Vídeos", "Videos")), ("clips", "Clips")]
     } else if host == "instagram.com" {
-        vec![("posts", "Publicaciones"), ("reels", "Reels"), ("tagged", "Etiquetadas")]
+        vec![("posts", tl!("Publicaciones", "Posts")), ("reels", "Reels"), ("tagged", tl!("Etiquetadas", "Tagged"))]
     } else {
         vec![("videos", tl!("Vídeos", "Videos")), ("shorts", "Shorts"), ("streams", tl!("Directos", "Streams"))]
     }
@@ -461,5 +514,24 @@ mod platform_tests {
         assert!(platform("https://example.com/live").is_none());
         assert!(platform("https://notkick.com/a").is_none());
         assert!(platform("").is_none());
+    }
+}
+
+#[cfg(test)]
+mod other_sites_tests {
+    use super::*;
+
+    #[test]
+    fn other_platforms_are_named_and_sorted_into_tabs() {
+        let name = |u| platform(u).map(|p| p.name);
+        assert_eq!(name("https://vimeo.com/76979871"), Some("Vimeo"));
+        assert_eq!(name("https://live.bilibili.com/3"), Some("Bilibili"));
+        assert_eq!(name("https://chzzk.naver.com/live/abc123"), Some("CHZZK"));
+        assert_eq!(name("https://framatube.org/c/blender_open_movies/videos"), Some("PeerTube"));
+        assert!(is_collection("https://odysee.com/@veritasium:f"));
+        assert!(is_collection("https://rutube.ru/channel/23704195/"));
+        assert!(!is_collection("https://vimeo.com/76979871"));
+        assert!(is_live("https://www.huya.com/11342412"));
+        assert!(!is_live("https://www.bilibili.com/video/BV1xx411c7mD"));
     }
 }
