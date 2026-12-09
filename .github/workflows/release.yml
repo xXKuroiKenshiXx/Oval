@@ -215,7 +215,7 @@ jobs:
           usesh: true
           envs: VERSION
           copyback: true
-          prepare: pkg install -y rust pkgconf fontconfig libxkbcommon mesa-libs mesa-dri yt-dlp ffmpeg python3 xorg-vfbserver xauth xvfb-run
+          prepare: pkg install -y rust pkgconf fontconfig libxkbcommon mesa-libs mesa-dri yt-dlp ffmpeg python3 xorg-vfbserver xauth
           run: |
             sh packaging/freebsd/build.sh "${VERSION#v}" dist
             pkg add dist/*.pkg

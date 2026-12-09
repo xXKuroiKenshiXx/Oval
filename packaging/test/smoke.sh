@@ -17,6 +17,13 @@ test -n "$(find "$work/out" -type f -name '*.mp4' -size +1k)"
 kill $server
 # the window stays open until the timeout ends it
 code=0
-LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a timeout 25 $run || code=$?
+export LIBGL_ALWAYS_SOFTWARE=1
+if command -v xvfb-run > /dev/null; then
+  xvfb-run -a timeout 25 $run || code=$?
+else
+  Xvfb :99 > /dev/null 2>&1 &
+  sleep 3
+  DISPLAY=:99 timeout 25 $run || code=$?
+fi
 test "$code" = 124
 echo "SMOKE ok"

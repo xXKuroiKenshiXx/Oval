@@ -20,7 +20,7 @@ install -Dm644 "$src/icons/128x128.png" "$root/usr/share/icons/hicolor/128x128/a
 install -Dm644 "$src/icons/icon.png" "$root/usr/share/icons/hicolor/512x512/apps/$id.png"
 install -Dm644 "$src/LICENSE" "$root/usr/share/licenses/oval/LICENSE"
 
-tar -czf "$out/OvalX-$version-linux-x86_64.tar.gz" -C "$root" usr
+tar --owner=0 --group=0 -czf "$out/OvalX-$version-linux-x86_64.tar.gz" -C "$root" usr
 
 # Debian, Ubuntu, Mint
 mkdir -p "$work/deb/DEBIAN"
