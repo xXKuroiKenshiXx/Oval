@@ -56,7 +56,7 @@ function Note($k, $v) { $results[$k] = $v; Write-Host "$k = $v" }
 $sw = [Diagnostics.Stopwatch]::StartNew()
 $proc = Start-Process $Exe -PassThru
 $h = [IntPtr]::Zero
-while ($h -eq [IntPtr]::Zero -and $sw.ElapsedMilliseconds -lt 20000) { Start-Sleep -m 20; $h = [E2E]::Find($proc.Id, 'Oval X') }
+while ($h -eq [IntPtr]::Zero -and $sw.ElapsedMilliseconds -lt 20000) { Start-Sleep -m 20; $h = [E2E]::Find($proc.Id, 'Oval') }
 Note 'window_ms' $sw.ElapsedMilliseconds
 if ($h -eq [IntPtr]::Zero) { throw 'Oval window not found' }
 Start-Sleep -m 900
@@ -107,14 +107,14 @@ if ($Steps -contains 'menu') {
 
 if ($Steps -contains 'fps') {
   Shot '07b-header' 700 140 | Out-Null
-  Click 300 164; Type-Url 'https://www.youtube.com/watch?v=jNQXAC9IVRw'; Start-Sleep 6
-  Click 446 220 900; Shot '07d-fps-menu' | Out-Null; Keys '{ESC}' 600; Shot '07d2-after-esc' | Out-Null
-  Click 384 220 700; Shot '07c-quality-ia' | Out-Null; Keys '{ESC}' 300
+  Click 300 164; Type-Url 'https://www.youtube.com/watch?v=jNQXAC9IVRw'; Start-Sleep 9
+  Click 470 220 900; Shot '07d-fps-menu' | Out-Null; Keys '{ESC}' 600; Shot '07d2-after-esc' | Out-Null
+  Click 412 220 700; Shot '07c-quality-ia' | Out-Null; Keys '{ESC}' 300
   Keys '^a' 100; Keys '{DEL}' 300
 }
 
 if ($Steps -contains 'notice') {
-  Click 300 164; Type-Url 'https://www.youtube.com/watch?v=jNQXAC9IVRw'; Start-Sleep 6
+  Click 300 164; Type-Url 'https://www.youtube.com/watch?v=jNQXAC9IVRw'; Start-Sleep 9
   Keys '{ENTER}' 1500; Shot '07f-ai-notice' | Out-Null
   Keys '{ESC}' 600; Shot '07g-notice-closed' | Out-Null
   Keys '^a' 100; Keys '{DEL}' 300
@@ -122,7 +122,7 @@ if ($Steps -contains 'notice') {
 
 if ($Steps -contains 'settings') {
   $gx = [Environment]::GetEnvironmentVariable('OVAL_GEAR_X'); if (-not $gx) { $gx = 232 }
-  Click ([double]$gx) 51 700; Shot '07e-settings' | Out-Null
+  Click 350 400 300; Click ([double]$gx) 611 900; Shot '07e-settings' | Out-Null
   Keys '{ESC}' 200; Click 20 600 400
 }
 

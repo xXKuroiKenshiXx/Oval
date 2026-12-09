@@ -17,6 +17,7 @@ pub struct AudioTrack {
 #[serde(default)]
 struct Probe {
     formats: Vec<Format>,
+    duration: Option<f64>,
 }
 
 #[derive(Default, Deserialize)]
@@ -28,6 +29,8 @@ struct Format {
     acodec: Option<String>,
     height: Option<u32>,
     fps: Option<f64>,
+    /// Total bitrate in kbit/s.
+    tbr: Option<f64>,
 }
 
 /// What a video offers at most, so the app can say which choices need AI.
@@ -36,6 +39,39 @@ pub struct Info {
     pub tracks: Vec<AudioTrack>,
     pub height: Option<u32>,
     pub fps: Option<f64>,
+    /// Seconds.
+    pub duration: Option<f64>,
+    /// Per height: the highest and lowest video bitrate offered (kbit/s).
+    pub rates: Vec<(u32, f64, f64)>,
+    /// The best audio bitrate (kbit/s), added to each video estimate.
+    pub audio_kbps: f64,
+}
+
+impl Info {
+    /// Approximate bytes for a download of at most `height` (None: the best),
+    /// with the highest bitrate or the lowest (`saver`).
+    pub fn estimate(&self, height: Option<u32>, saver: bool) -> Option<u64> {
+        let d = self.duration?;
+        let (_, hi, lo) = self
+            .rates
+            .iter()
+            .filter(|r| height.is_none_or(|h| r.0 <= h))
+            .max_by_key(|r| r.0)?;
+        let kbps = if saver { *lo } else { *hi } + self.audio_kbps;
+        Some((kbps * 1000.0 / 8.0 * d) as u64)
+    }
+}
+
+/// "85 MB", "1,2 GB".
+pub fn human_size(bytes: u64) -> String {
+    let mb = bytes as f64 / 1_000_000.0;
+    if mb >= 1000.0 {
+        format!("{:.1} GB", mb / 1000.0).replace('.', ",")
+    } else if mb >= 10.0 {
+        format!("{} MB", mb.round())
+    } else {
+        format!("{:.1} MB", mb).replace('.', ",")
+    }
 }
 
 /// The distinct audio languages of `url`; empty when there is only one.
@@ -57,7 +93,9 @@ pub async fn inspect(app: &tauri::AppHandle, url: &str) -> Result<Info, String> 
         .to_vec();
     args.extend(crate::downloads::youtube_args(url));
     let probe: Probe = crate::extras::dump_json(app, args, url).await?;
-    Ok(info(&probe.formats))
+    let mut i = info(&probe.formats);
+    i.duration = probe.duration;
+    Ok(i)
 }
 
 #[cfg_attr(not(desktop), allow(dead_code))]
@@ -66,7 +104,28 @@ fn info(formats: &[Format]) -> Info {
     Info {
         tracks: tracks(formats),
         height: video.clone().filter_map(|f| f.height).max(),
-        fps: video.filter_map(|f| f.fps).fold(None, |m: Option<f64>, x| Some(m.map_or(x, |m| m.max(x)))),
+        fps: video.clone().filter_map(|f| f.fps).fold(None, |m: Option<f64>, x| Some(m.map_or(x, |m| m.max(x)))),
+        duration: None,
+        rates: {
+            let mut r: Vec<(u32, f64, f64)> = Vec::new();
+            for f in video {
+                let (Some(h), Some(t)) = (f.height, f.tbr.filter(|t| *t > 0.0)) else { continue };
+                match r.iter_mut().find(|x| x.0 == h) {
+                    Some(x) => {
+                        x.1 = x.1.max(t);
+                        x.2 = x.2.min(t);
+                    }
+                    None => r.push((h, t, t)),
+                }
+            }
+            r.sort_by_key(|x| x.0);
+            r
+        },
+        audio_kbps: formats
+            .iter()
+            .filter(|f| f.vcodec.as_deref() == Some("none"))
+            .filter_map(|f| f.tbr)
+            .fold(0.0, f64::max),
     }
 }
 
@@ -157,6 +216,7 @@ mod tests {
             acodec: Some("mp4a.40.2".into()),
             height: None,
             fps: None,
+            tbr: None,
         }
     }
 
@@ -174,6 +234,22 @@ mod tests {
         let i = info(&[v(720, 30.0), v(1080, 60.0), a]);
         assert_eq!((i.height, i.fps), (Some(1080), Some(60.0)));
         assert_eq!(info(&[]).height, None);
+    }
+
+    #[test]
+    fn estimates_size_from_bitrate_and_duration() {
+        let v = |h: u32, tbr: f64| Format { vcodec: Some("vp9".into()), height: Some(h), tbr: Some(tbr), ..audio("en", "") };
+        let mut a = audio("en", "medium");
+        a.tbr = Some(128.0);
+        let mut i = info(&[v(720, 1000.0), v(720, 2000.0), v(1080, 4000.0), a]);
+        i.duration = Some(100.0);
+        // (2000 + 128) kbit/s * 100 s / 8 = 26.6 MB
+        assert_eq!(i.estimate(Some(720), false), Some(26_600_000));
+        assert_eq!(i.estimate(Some(720), true), Some(14_100_000));
+        assert_eq!(i.estimate(None, false), Some(51_600_000));
+        assert_eq!(human_size(26_600_000), "27 MB");
+        assert_eq!(human_size(1_250_000_000), "1,3 GB");
+        assert_eq!(human_size(4_250_000), "4,3 MB");
     }
 
     #[test]

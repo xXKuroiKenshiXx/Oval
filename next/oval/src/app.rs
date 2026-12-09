@@ -31,6 +31,8 @@ struct Prefs {
     q_live: String,
     /// Target frame rate ("" = the video's own).
     q_fps: String,
+    /// Data saver: the lowest bitrate at the chosen resolution.
+    saver: bool,
     /// The optional AI pack was offered once already.
     ai_offered: bool,
     size: Option<(f32, f32)>,
@@ -45,6 +47,7 @@ impl Default for Prefs {
             q_audio: String::new(),
             q_live: String::new(),
             q_fps: String::new(),
+            saver: false,
             ai_offered: false,
             size: None,
         }
@@ -153,6 +156,8 @@ struct Tracks {
     /// Best height and frame rate of the probed link.
     height: Option<u32>,
     fps: Option<f64>,
+    /// Bitrates and duration, for the size estimate.
+    info: Option<crate::tracks::Info>,
 }
 
 struct Ctl {
@@ -219,7 +224,6 @@ fn config_dir() -> Option<PathBuf> {
 
 const Q_VIDEO: &[(&str, &str, &str)] = &[
     ("", "Máxima", "Máx"),
-    ("light", "Liviano · hasta 720p", "Liviano"),
     ("2160", "4K", "4K"),
     ("1440", "1440p", "1440p"),
     ("1080", "1080p", "1080p"),
@@ -281,7 +285,16 @@ impl Ctl {
     }
 
     fn quality(&self, ctx: &str) -> Option<String> {
-        let v = self.qvalue(self.qkey(ctx));
+        let key = self.qkey(ctx);
+        let v = self.qvalue(key);
+        let v = if v == "light" { "720" } else { v };
+        // Data saver needs a height: the chosen one or the video's best.
+        if key == "video" && self.prefs.saver {
+            let h = if v.is_empty() { self.tracks.height.map(|h| h.to_string()).unwrap_or_default() } else { v.to_string() };
+            if !h.is_empty() {
+                return Some(format!("{h}s"));
+            }
+        }
         (!v.is_empty()).then(|| v.to_string())
     }
 
@@ -301,6 +314,15 @@ impl Ctl {
             v if v.starts_with('x') => format!("FPS {v}").into(),
             v => format!("{v} FPS").into(),
         });
+        let est = if self.prefs.mode == "video" {
+            self.tracks.info.as_ref().and_then(|i| {
+                let h = self.prefs.q_video.parse::<u32>().ok().filter(|h| self.tracks.height.is_none_or(|vh| *h <= vh));
+                i.estimate(h, self.prefs.saver)
+            })
+        } else {
+            None
+        };
+        ui.set_size_hint(est.map(|b| format!("Peso aproximado: {}", crate::tracks::human_size(b))).unwrap_or_default().into());
         let s = settings::get(&self.app);
         ui.set_q_format(if self.prefs.mode == "audio" { s.audio_format } else { s.container }.to_uppercase().into());
         ui.set_mode(self.prefs.mode.clone().into());
@@ -696,10 +718,12 @@ impl Ctl {
                 if let Ok(info) = crate::tracks::inspect(&app, &url).await {
                     later(move |c| {
                         if c.tracks.ticket == ticket {
-                            c.tracks.list = info.tracks;
+                            c.tracks.list = info.tracks.clone();
                             c.tracks.height = info.height;
                             c.tracks.fps = info.fps;
+                            c.tracks.info = Some(info);
                             c.render_tracks();
+                            c.render_quality();
                         }
                     });
                 }
@@ -751,9 +775,9 @@ impl Ctl {
         } else if ctx.starts_with("fps") {
             ui.set_menu_title("FOTOGRAMAS POR SEGUNDO".into());
             let cur = self.prefs.q_fps.clone();
-            let mut values: Vec<String> = FPS.iter().map(|v| v.to_string()).collect();
-            values.insert(1, "x2".into());
-            values.insert(2, "x4".into());
+            // The AI can only multiply frames; any other number is a lower
+            // rate, typed in the custom row (plain FFmpeg).
+            let mut values: Vec<String> = vec!["".into(), "x2".into(), "x4".into()];
             if !cur.is_empty() && !values.contains(&cur) {
                 values.push(cur.clone());
             }
@@ -785,24 +809,44 @@ impl Ctl {
             let key = self.qkey(ctx);
             ui.set_menu_title(if key == "audio" { "CALIDAD DE AUDIO" } else { "CALIDAD DE VIDEO" }.into());
             let cur = self.qvalue(key).to_string();
-            Self::qlist(key)
+            let est = |v: &str| -> String {
+                if key != "video" {
+                    return String::new();
+                }
+                let Some(info) = &self.tracks.info else { return String::new() };
+                let h = v.parse::<u32>().ok();
+                if h.zip(vh).is_some_and(|(h, vh)| h > vh) {
+                    return String::new();
+                }
+                info.estimate(h, self.prefs.saver).map(|b| format!("≈ {}", crate::tracks::human_size(b))).unwrap_or_default()
+            };
+            let saver = self.prefs.saver;
+            let bitrate: Vec<MenuItem> = if key == "video" {
+                vec![
+                    MenuItem { value: "br:best".into(), label: "Calidad máxima".into(), note: "más bitrate".into(), on: !saver, ai: false },
+                    MenuItem { value: "br:saver".into(), label: "Ahorro de datos".into(), note: "menos bitrate, pesa menos".into(), on: saver, ai: false },
+                ]
+            } else {
+                Vec::new()
+            };
+            bitrate.into_iter().chain(Self::qlist(key)
                 .iter()
                 .map(|(v, label, _)| MenuItem {
                     value: (*v).into(),
                     label: (*label).into(),
                     note: match *v {
                         "" => match vh {
-                            Some(h) => format!("{h}p, la mejor del video"),
+                            Some(h) => [format!("{h}p del video"), est(v)].iter().filter(|x| !x.is_empty()).cloned().collect::<Vec<_>>().join(" · "),
                             None => "la mejor disponible".into(),
                         },
-                        "light" => "menor bitrate; tamaño según el sitio".into(),
+                        v => est(v),
                         _ => String::new(),
                     }
                     .into(),
                     on: *v == cur,
                     ai: key == "video"
                         && matches!((v.parse::<u32>().ok(), vh), (Some(want), Some(h)) if want > h),
-                })
+                }))
                 .collect()
         };
         ui.set_menu_items(ModelRc::new(VecModel::from(items)));
@@ -826,6 +870,16 @@ impl Ctl {
             self.prefs.q_fps = value.into();
             save_prefs(&self.prefs);
             self.render_quality();
+        } else if let Some(b) = value.strip_prefix("br:") {
+            self.prefs.saver = b == "saver";
+            save_prefs(&self.prefs);
+            self.render_quality();
+            let ctx = self.menu_ctx.clone();
+            if let Some(ui) = self.ui() {
+                ui.set_menu_open(false);
+            }
+            self.open_menu(&ctx);
+            return;
         } else {
             let key = self.qkey(&self.menu_ctx.clone());
             match key {
@@ -843,13 +897,16 @@ impl Ctl {
 
     fn fps_custom(&mut self, text: &str) {
         match text.trim().parse::<u32>() {
-            Ok(n) if (1..=480).contains(&n) => {
+            Ok(n) if (1..=480).contains(&n) && !self.tracks.fps.is_some_and(|f| n as f64 >= f) => {
                 self.prefs.q_fps = n.to_string();
                 save_prefs(&self.prefs);
                 self.render_quality();
                 if let Some(ui) = self.ui() {
                     ui.set_menu_open(false);
                 }
+            }
+            Ok(n) if self.tracks.fps.is_some_and(|f| n as f64 >= f) => {
+                self.toast(format!("Escribe menos de {} FPS: para más, usa Duplicar", self.tracks.fps.unwrap_or(0.0).round()), true)
             }
             _ => self.toast("Escribe un número entre 1 y 480", true),
         }
@@ -922,6 +979,7 @@ impl Ctl {
         ui.set_sheet_text(text.into());
         ui.set_sheet_foot(foot.into());
         ui.set_sheet_items(ModelRc::new(VecModel::from(items)));
+        ui.set_sheet_icons(ModelRc::new(VecModel::<SharedString>::default()));
         ui.set_sheet_open(true);
     }
 
@@ -974,14 +1032,14 @@ impl Ctl {
             let i = list.iter().position(|v| *v == cur).unwrap_or(0);
             list[(i + 1) % list.len()].to_string()
         };
-        let profile = match s.profile.as_str() {
-            "light" => "Red lenta",
-            "max" => "Máximo",
-            _ => "Equilibrado",
+        let (profile, profile_note) = match s.profile.as_str() {
+            "light" => ("Ahorro", "pocas conexiones, para redes lentas"),
+            "max" => ("Rápida", "muchas conexiones a la vez"),
+            _ => ("Normal", "equilibrada"),
         };
         let items = vec![
             Self::item("style:toggle", if s.window_style == "window" { "Forma: ventana normal" } else { "Forma: óvalo" }, "para los que lloran por todo", false),
-            Self::item(&format!("profile:{}", next(&["light", "balanced", "max"], &s.profile)), &format!("Conexiones: {profile}"), "", false),
+            Self::item(&format!("profile:{}", next(&["balanced", "max", "light"], &s.profile)), &format!("Velocidad: {profile}"), profile_note, false),
             if crate::enhance::ai_installed() {
                 {
                     let ups = crate::enhance::UPSCALERS;
@@ -992,12 +1050,16 @@ impl Ctl {
                 Self::item("ai:install", "Instalar mejoradores IA", "unos 190 MB · más resolución y FPS", false)
             },
             match &s.cookies {
-                Some(_) => Self::item("cookies:clear", "Quitar cookies.txt", "", false),
-                None => Self::item("cookies:import", "Importar cookies.txt", "para sitios con sesión", false),
+                Some(_) => Self::item("cookies:clear", "Videos con cuenta: activado", "toca para quitar las cookies", false),
+                None => Self::item("cookies:import", "Videos con cuenta", "privados o con edad: importa cookies.txt", false),
             },
             Self::item("update:check", "Buscar actualizaciones", "", false),
         ];
-        self.open_sheet("settings", "Oval X", format!("Versión {}", env!("CARGO_PKG_VERSION")), items, "Toca una opción para cambiarla");
+        let icons: Vec<SharedString> = ["baby", "bolt", "sparkle", "cookie", "refresh"].iter().map(|k| icon_path(k).into()).collect();
+        self.open_sheet("settings", "Oval", format!("Edición X · versión {}", env!("CARGO_PKG_VERSION")), items, "Toca una opción para cambiarla");
+        if let Some(ui) = self.ui() {
+            ui.set_sheet_icons(ModelRc::new(VecModel::from(icons)));
+        }
     }
 
     fn sheet_pick(&mut self, value: &str) {
@@ -1088,7 +1150,7 @@ impl Ctl {
                     let v = rel.tag_name.trim_start_matches('v').to_string();
                     let kind = crate::update::kind();
                     let asset = crate::update::pick_asset(kind, &rel.assets).cloned();
-                    let text = format!("Oval X {v} está disponible (tenés {}). ¿Querés actualizar?", env!("CARGO_PKG_VERSION"));
+                    let text = format!("Oval {v} está disponible (tenés {}). ¿Querés actualizar?", env!("CARGO_PKG_VERSION"));
                     let (items, foot) = match (kind, asset) {
                         (crate::update::Kind::Flatpak, _) => (
                             vec![Self::item("close", "Entendido", "", true)],
@@ -1612,6 +1674,18 @@ fn open_url(url: &str) {
     let _ = std::process::Command::new("xdg-open").arg(url).spawn();
 }
 
+/// Icon outlines for the settings rows (24x24, same style as ui/app.slint).
+fn icon_path(name: &str) -> &'static str {
+    match name {
+        "baby" => "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z M12 3.5c-1.2 1.2 .6 2.4-.4 3.4 M7.8 10.2l2 .9M16.2 10.2l-2 .9 M9.6 16.6a2.4 2 0 0 1 4.8 0z M8.2 12.6v2.6",
+        "bolt" => "M13 3L5.5 13.5h5.5l-1 7.5 7.5-10.5h-5.5z",
+        "sparkle" => "M12 3.5l1.9 5.6 5.6 1.9-5.6 1.9-1.9 5.6-1.9-5.6-5.6-1.9 5.6-1.9z M19 16v4M17 18h4",
+        "cookie" => "M12 3a9 9 0 1 0 9 9 3 3 0 0 1-3-3 3 3 0 0 1-3-3 3 3 0 0 1-3-3z M9 11h.1M14 15h.1M9 16h.1",
+        "refresh" => "M19.5 12a7.5 7.5 0 1 1-2.2-5.3 M19.5 4.5v4.5h-4.5",
+        _ => "",
+    }
+}
+
 fn clipboard_text() -> Option<String> {
     arboard::Clipboard::new().ok()?.get_text().ok()
 }
@@ -1646,7 +1720,7 @@ pub fn run(guard: crate::instance::Guard) -> Result<(), String> {
         .with_winit_window_attributes_hook(|a| {
             a.with_transparent(true)
                 .with_decorations(false)
-                .with_title("Oval X")
+                .with_title("Oval")
         })
         .select()
         .map_err(|e| e.to_string())?;

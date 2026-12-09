@@ -217,7 +217,8 @@ impl Queue {
         live: bool,
     ) -> Vec<Job> {
         let quality = quality.filter(|q| {
-            (!q.is_empty() && q.bytes().all(|b| b.is_ascii_digit()))
+            let h = q.strip_suffix('s').unwrap_or(q);
+            (!h.is_empty() && h.bytes().all(|b| b.is_ascii_digit()) && (h.len() == q.len() || mode == Mode::Video))
                 || (*q == "light" && mode == Mode::Video && !live)
         });
         let mut dir = download_root(app);
@@ -598,6 +599,8 @@ async fn run_job(app: &AppHandle, id: u64, run: u64) -> Result<(), String> {
     // files open everywhere, editors included; above 1080p YouTube has no H.264.
     let sort = match &quality {
         Some(h) if h == "light" => "res:720,+br,vcodec:h264,acodec:aac".into(),
+        // "720s": data saver, the lowest bitrate at that height.
+        Some(h) if h.ends_with('s') => format!("res:{},+br,vcodec:h264,acodec:aac", &h[..h.len() - 1]),
         Some(h) => format!("res:{h},vcodec:h264,acodec:aac"),
         None => "res,vcodec:h264,acodec:aac".into(),
     };
