@@ -16,6 +16,11 @@ pub struct Guard(pub TcpListener);
 
 pub fn acquire(_args: &[String]) -> Option<Guard> {
     let addr = SocketAddrV4::new(Ipv4Addr::LOCALHOST, PORT);
+    // A separate settings folder is a separate Oval (tests, a second profile):
+    // it neither hands over to the running one nor takes the oval:// link.
+    if std::env::var_os("OVAL_CONFIG_DIR").is_some() {
+        return Some(Guard(TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).ok()?));
+    }
     // Started by an update: the old Oval is still closing, so wait for the
     // port instead of handing over to it.
     if std::env::var_os("OVAL_UPDATED").is_some() {

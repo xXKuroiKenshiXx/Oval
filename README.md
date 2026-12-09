@@ -29,6 +29,8 @@
 
 La próxima edición, nativa y escrita en Rust. Todavía no está publicada.
 
+[![Ver el video de Oval X](docs/promo.jpg)](docs/promo.mp4)
+
 **Para una próxima versión** se intentará añadir lo que ahora no anda o no está verificado:
 
 - Dailymotion, Rumble, Youku, Huya y Douyu (fallaron en las pruebas).
