@@ -384,7 +384,9 @@ component Pill inherits Rectangle {
             horizontal-stretch: 1;
             clip: true;
             input := TextInput {
-                y: (parent.height - self.height) / 2;
+                y: 0;
+                height: parent.height;
+                vertical-alignment: center;
                 width: parent.width;
                 font-size: 14.5 * UI.u;
                 font-weight: 500;
@@ -864,6 +866,8 @@ export component AppWindow inherits Window {
     no-frame: true;
     background: transparent;
     title: "Oval X";
+    /// Regular window instead of the floating ellipse (Settings).
+    in property <bool> squared: false;
     default-font-family: Theme.font;
     preferred-width: 700px;
     preferred-height: 700px;
@@ -890,6 +894,7 @@ export component AppWindow inherits Window {
     in property <string> folder-name: "Oval";
     in property <bool> has-done;
     in property <string> q-link: "Máx";
+    in property <string> q-format: "MP4";
     in property <string> q-channel: "Máx";
     in property <string> q-live: "Máx";
     in property <string> q-track: "Auto";
@@ -990,7 +995,7 @@ export component AppWindow inherits Window {
         animate transform-scale { duration: 550ms; easing: Ease.out; }
 
         // soft shadow (0 4px 10px): a few widening translucent ellipses
-        for k in [5, 4, 3, 2, 1]: Path {
+        for k in (squared ? [] : [5, 4, 3, 2, 1]): Path {
             x: -k * 1px;
             y: -k * 1px + 4px;
             width: parent.width + 2 * k * 1px;
@@ -1002,8 +1007,16 @@ export component AppWindow inherits Window {
             fill: Theme.shadow.with-alpha(0.09);
             stroke-width: 0;
         }
-        // body
-        Path {
+        // body: a regular rounded window in the "ventana normal" style
+        if squared: Rectangle {
+            width: parent.width;
+            height: parent.height;
+            border-radius: 18px;
+            background: @radial-gradient(circle, Theme.bg1 0%, Theme.bg2 58%, Theme.bg3 100%);
+            border-width: 1px;
+            border-color: Theme.line;
+        }
+        if !squared: Path {
             width: parent.width;
             height: parent.height;
             viewbox-width: self.width / 1px;
@@ -1015,7 +1028,7 @@ export component AppWindow inherits Window {
             stroke-width: 1px;
         }
         // mint glow at the top (radial 70% 55% at 50% 0%)
-        Path {
+        if !squared: Path {
             width: parent.width;
             height: parent.height;
             viewbox-width: self.width / 1px;
@@ -1050,7 +1063,6 @@ export component AppWindow inherits Window {
                 x: (parent.width - self.preferred-width) / 2;
                 width: self.preferred-width;
                 spacing: 26 * UI.u;
-                Dot { y: 4 * UI.u; glyph: Icons.gear; clicked => { root.open-settings(); } }
                 Dot { y: 4 * UI.u; glyph: Icons.min; clicked => { root.minimize(); } }
                 brand := Text {
                     text: "oval x";
@@ -1143,9 +1155,10 @@ export component AppWindow inherits Window {
                     SegBox {
                         y: 1 * UI.u;
                         height: 32 * UI.u;
-                        SegButton { label: "MP4"; on: mode == "video"; clicked => { root.set-mode("video"); } }
-                        SegButton { label: "MP3"; on: mode == "audio"; clicked => { root.set-mode("audio"); } }
+                        SegButton { label: "Video"; on: mode == "video"; clicked => { root.set-mode("video"); } }
+                        SegButton { label: "Audio"; on: mode == "audio"; clicked => { root.set-mode("audio"); } }
                     }
+                    QChip { label: q-format; open: menu-open && menu-ctx == "format"; clicked => { root.open-menu("format"); } }
                     QChip { label: q-link; open: menu-open && menu-ctx == "link"; clicked => { root.open-menu("link"); } }
                     if mode == "video": QChip { label: q-fps; open: menu-open && menu-ctx == "fps"; clicked => { root.open-menu("fps"); } }
                     if show-track: QChip { label: q-track; open: menu-open && menu-ctx == "track"; clicked => { root.open-menu("track"); } }
@@ -1357,8 +1370,8 @@ export component AppWindow inherits Window {
                     SegBox {
                         y: 4 * UI.u;
                         height: 32 * UI.u;
-                        SegButton { label: "MP4"; on: mode == "video"; clicked => { root.set-mode("video"); } }
-                        SegButton { label: "MP3"; on: mode == "audio"; clicked => { root.set-mode("audio"); } }
+                        SegButton { label: "Video"; on: mode == "video"; clicked => { root.set-mode("video"); } }
+                        SegButton { label: "Audio"; on: mode == "audio"; clicked => { root.set-mode("audio"); } }
                     }
                     QChip { y: 4 * UI.u; label: q-channel; open: menu-open && menu-ctx == "channel"; clicked => { root.open-menu("channel"); } }
                     if mode == "video": QChip { y: 4 * UI.u; label: q-fps; open: menu-open && menu-ctx == "fps-channel"; clicked => { root.open-menu("fps-channel"); } }
@@ -1515,6 +1528,17 @@ export component AppWindow inherits Window {
                     border-color: Theme.line;
                     Icon { size: 15 * UI.u; commands: Icons.clear; color: ca.has-hover ? Theme.text : Theme.text2; }
                     ca := Hover { clicked => { root.clear-finished(); } }
+                }
+                // settings, between the folder and the stepper
+                Rectangle {
+                    width: 32 * UI.u;
+                    height: 32 * UI.u;
+                    border-radius: self.width / 2;
+                    background: gear-a.has-hover ? Theme.surface3 : Theme.surface;
+                    border-width: 1px;
+                    border-color: Theme.line;
+                    Icon { size: 15 * UI.u; commands: Icons.gear; color: gear-a.has-hover ? Theme.text : Theme.text2; }
+                    gear-a := Hover { clicked => { root.open-settings(); } }
                 }
                 // .stepper
                 Rectangle {

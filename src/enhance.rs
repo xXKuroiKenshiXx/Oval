@@ -15,8 +15,30 @@ pub struct Enhance {
     pub height: Option<u32>,
     /// Target frame rate.
     pub fps: Option<u32>,
-    /// Anime4K / anime models instead of the photographic Real-ESRGAN model.
+    /// Anime models for frame interpolation, for drawn content.
     pub anime: bool,
+    /// Frame multiplier (2 doubles the frames) instead of a fixed `fps`.
+    pub fps_mul: Option<u32>,
+    /// anime4k (fast, sharpens), realesrgan (photographic detail) or
+    /// realcugan (drawn content). Empty means Anime4K.
+    pub upscaler: String,
+}
+
+/// The upscalers offered in Settings: (key, name, what it is good at).
+pub const UPSCALERS: &[(&str, &str, &str)] = &[
+    ("anime4k", "Anime4K", "rápido, nítido y limpio"),
+    ("realesrgan", "Real-ESRGAN", "detalle fotográfico, lento"),
+    ("realcugan", "Real-CUGAN", "dibujos y anime, lento"),
+];
+
+impl Enhance {
+    /// The frame rate this asks for, given the video's own.
+    pub fn target_fps(&self, fps: f64) -> Option<u32> {
+        match self.fps_mul {
+            Some(m) if m >= 2 => Some((fps * m as f64).round() as u32),
+            _ => self.fps,
+        }
+    }
 }
 
 /// One step of the pipeline, decided before anything runs.
@@ -35,7 +57,7 @@ pub enum Step {
 pub fn plan(h: u32, fps: f64, e: &Enhance) -> Vec<Step> {
     let mut steps = Vec::new();
     let want_h = e.height.filter(|&t| t > h);
-    let want_fps = e.fps.filter(|&t| t > 0 && (t as f64 - fps).abs() > 0.5);
+    let want_fps = e.target_fps(fps).filter(|&t| t > 0 && (t as f64 - fps).abs() > 0.5);
     if let Some(t) = want_h {
         let scale = t.div_ceil(h.max(1)).clamp(2, 4);
         steps.push(Step::Upscale { scale });
@@ -57,7 +79,10 @@ pub fn label(e: &Enhance) -> String {
         4320 => "8K".to_string(),
         h => format!("{h}p"),
     });
-    let f = e.fps.map(|f| format!("{f} FPS"));
+    let f = match e.fps_mul {
+        Some(m) if m >= 2 => Some(format!("x{m} FPS")),
+        _ => e.fps.map(|f| format!("{f} FPS")),
+    };
     [h, f].into_iter().flatten().collect::<Vec<_>>().join(" ")
 }
 
@@ -135,14 +160,14 @@ mod run {
             .output()
             .await
             .map_err(|e| e.to_string())?;
-        let (_, h, fps) = parse_banner(&String::from_utf8_lossy(&banner.stderr))
+        let (w, h, fps) = parse_banner(&String::from_utf8_lossy(&banner.stderr))
             .ok_or("No se pudo leer el video descargado")?;
         // Without the optional AI pack (never installed behind the user's
         // back) only a lower frame rate can be honored.
         let reachable = if ai_installed() {
             e.clone()
         } else {
-            Enhance { height: None, fps: e.fps.filter(|&f| (f as f64) < fps), anime: e.anime }
+            Enhance { height: None, fps: e.fps.filter(|&f| (f as f64) < fps), fps_mul: None, ..e.clone() }
         };
         let e = &reachable;
         let steps = plan(h, fps, e);
@@ -168,12 +193,13 @@ mod run {
             let result = match step {
                 Step::Upscale { scale } => {
                     stage(format!("IA: aumentando resolución ({n}/{total})…"));
-                    let model: &[&str] = if e.anime {
-                        &["-p", "realesrgan", "--realesrgan-model", "realesr-animevideov3"]
-                    } else {
-                        &["-p", "realesrgan", "--realesrgan-model", "realesrgan-plus"]
-                    };
-                    video2x(&cur, &next, model, &["-s", &scale.to_string()]).await
+                    let (sw, sh) = ((w * scale).to_string(), (h * scale).to_string());
+                    let s = scale.to_string();
+                    match e.upscaler.as_str() {
+                        "realesrgan" => video2x(&cur, &next, &["-p", "realesrgan", "--realesrgan-model", "realesrgan-plus"], &["-s", &s]).await,
+                        "realcugan" => video2x(&cur, &next, &["-p", "realcugan", "--realcugan-model", "models-se"], &["-s", &s]).await,
+                        _ => video2x(&cur, &next, &["-p", "libplacebo", "--libplacebo-shader", "anime4k-v4-a+a"], &["-w", &sw, "-h", &sh]).await,
+                    }
                 }
                 Step::Interpolate { mul } => {
                     stage(format!("IA: generando cuadros ({n}/{total})…"));
@@ -263,7 +289,7 @@ mod tests {
     use super::*;
 
     fn e(h: Option<u32>, f: Option<u32>) -> Enhance {
-        Enhance { height: h, fps: f, anime: false }
+        Enhance { height: h, fps: f, ..Default::default() }
     }
 
     #[test]
@@ -289,6 +315,14 @@ mod tests {
     #[test]
     fn lower_fps_needs_no_ai() {
         assert_eq!(plan(1080, 60.0, &e(None, Some(25))), vec![Step::Finish { height: None, fps: Some(25) }]);
+    }
+
+    #[test]
+    fn doubling_frames_follows_the_video() {
+        let d = Enhance { fps_mul: Some(2), ..Default::default() };
+        assert_eq!(plan(720, 15.0, &d), vec![Step::Interpolate { mul: 2 }, Step::Finish { height: None, fps: Some(30) }]);
+        assert_eq!(plan(720, 29.97, &d), vec![Step::Interpolate { mul: 2 }, Step::Finish { height: None, fps: Some(60) }]);
+        assert_eq!(label(&d), "x2 FPS");
     }
 
     #[test]

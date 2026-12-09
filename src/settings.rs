@@ -21,6 +21,10 @@ pub struct Settings {
     pub profile: String,
     /// AI models for drawn content (Anime4K / anime Real-ESRGAN, rife-anime).
     pub ai_anime: bool,
+    /// Which AI upscaler: anime4k, realesrgan or realcugan.
+    pub ai_upscaler: String,
+    /// oval (the floating ellipse) or window (a regular square window).
+    pub window_style: String,
 }
 
 impl Default for Settings {
@@ -33,6 +37,8 @@ impl Default for Settings {
             cookies: None,
             profile: "balanced".into(),
             ai_anime: false,
+            ai_upscaler: "anime4k".into(),
+            window_style: "oval".into(),
         }
     }
 }

@@ -296,7 +296,13 @@ impl Ctl {
         ui.set_q_link(label(m).into());
         ui.set_q_channel(label(m).into());
         ui.set_q_live(label("live").into());
-        ui.set_q_fps(if self.prefs.q_fps.is_empty() { "FPS".into() } else { format!("{} FPS", self.prefs.q_fps).into() });
+        ui.set_q_fps(match self.prefs.q_fps.as_str() {
+            "" => "FPS".into(),
+            v if v.starts_with('x') => format!("FPS {v}").into(),
+            v => format!("{v} FPS").into(),
+        });
+        let s = settings::get(&self.app);
+        ui.set_q_format(if self.prefs.mode == "audio" { s.audio_format } else { s.container }.to_uppercase().into());
         ui.set_mode(self.prefs.mode.clone().into());
     }
 
@@ -713,7 +719,19 @@ impl Ctl {
         // Exact "IA" badges only where the video was probed (one link).
         let probed = ctx == "link" || ctx == "fps";
         let (vh, vfps) = if probed { (self.tracks.height, self.tracks.fps) } else { (None, None) };
-        let items: Vec<MenuItem> = if ctx == "track" {
+        let items: Vec<MenuItem> = if ctx == "format" {
+            let s = settings::get(&self.app);
+            let audio = self.prefs.mode == "audio";
+            ui.set_menu_title(if audio { "FORMATO DE AUDIO" } else { "FORMATO DE VIDEO" }.into());
+            let (list, cur): (&[(&str, &str)], String) = if audio {
+                (&[("mp3", "compatible con todo"), ("m4a", "AAC, buena calidad"), ("opus", "el más liviano"), ("wav", "sin comprimir"), ("flac", "sin pérdida")], s.audio_format)
+            } else {
+                (&[("mp4", "compatible con todo"), ("mkv", "guarda todas las pistas"), ("webm", "abierto, liviano")], s.container)
+            };
+            list.iter()
+                .map(|(v, note)| MenuItem { value: (*v).into(), label: v.to_uppercase().into(), note: (*note).into(), on: *v == cur, ai: false })
+                .collect()
+        } else if ctx == "track" {
             ui.set_menu_title("PISTA DE AUDIO".into());
             std::iter::once(MenuItem {
                 value: "".into(),
@@ -734,6 +752,8 @@ impl Ctl {
             ui.set_menu_title("FOTOGRAMAS POR SEGUNDO".into());
             let cur = self.prefs.q_fps.clone();
             let mut values: Vec<String> = FPS.iter().map(|v| v.to_string()).collect();
+            values.insert(1, "x2".into());
+            values.insert(2, "x4".into());
             if !cur.is_empty() && !values.contains(&cur) {
                 values.push(cur.clone());
             }
@@ -743,14 +763,21 @@ impl Ctl {
                     let n: Option<f64> = v.parse().ok();
                     MenuItem {
                         value: v.clone().into(),
-                        label: if v.is_empty() { "Original".into() } else { format!("{v} FPS").into() },
+                        label: match v.as_str() {
+                            "" => "Original".into(),
+                            "x2" => "Duplicar cuadros (x2)".into(),
+                            "x4" => "Cuadruplicar (x4)".into(),
+                            _ => format!("{v} FPS").into(),
+                        },
                         note: match (v.as_str(), vfps) {
                             ("", Some(f)) => format!("{} FPS del video", f.round()).into(),
                             ("", None) => "los del video".into(),
+                            ("x2" | "x4", Some(f)) => format!("{} FPS", (f * if v == "x2" { 2.0 } else { 4.0 }).round()).into(),
+                            ("x2" | "x4", None) => "movimiento más fluido".into(),
                             _ => "".into(),
                         },
                         on: *v == cur,
-                        ai: matches!((n, vfps), (Some(n), Some(f)) if n > f + 0.5),
+                        ai: v.starts_with('x') || matches!((n, vfps), (Some(n), Some(f)) if n > f + 0.5),
                     }
                 })
                 .collect()
@@ -784,7 +811,15 @@ impl Ctl {
     }
 
     fn menu_pick(&mut self, value: &str) {
-        if self.menu_ctx == "track" {
+        if self.menu_ctx == "format" {
+            let v = value.to_string();
+            if self.prefs.mode == "audio" {
+                settings::update(&self.app, |s| s.audio_format = v);
+            } else {
+                settings::update(&self.app, |s| s.container = v);
+            }
+            self.render_quality();
+        } else if self.menu_ctx == "track" {
             self.tracks.lang = value.into();
             self.render_tracks();
         } else if self.menu_ctx.starts_with("fps") {
@@ -829,10 +864,14 @@ impl Ctl {
         }
         let height = self.prefs.q_video.parse::<u32>().ok();
         let fps = self.prefs.q_fps.parse::<u32>().ok();
-        (height.is_some() || fps.is_some()).then(|| crate::enhance::Enhance {
+        let fps_mul = self.prefs.q_fps.strip_prefix('x').and_then(|m| m.parse::<u32>().ok());
+        let s = settings::get(&self.app);
+        (height.is_some() || fps.is_some() || fps_mul.is_some()).then(|| crate::enhance::Enhance {
             height,
             fps,
-            anime: settings::get(&self.app).ai_anime,
+            fps_mul,
+            anime: s.ai_anime,
+            upscaler: s.ai_upscaler,
         })
     }
 
@@ -847,12 +886,15 @@ impl Ctl {
                     parts.push((format!("{}", crate::enhance::label(&crate::enhance::Enhance { height: Some(want), ..Default::default() })), format!("{h}p")));
                 }
             }
+            if let Some(m) = e.fps_mul {
+                parts.push((format!("x{m} FPS"), self.tracks.fps.map(|f| format!("{} FPS", f.round())).unwrap_or_default()));
+            }
             if let (Some(want), Some(f)) = (e.fps, self.tracks.fps) {
                 if want as f64 > f + 0.5 {
                     parts.push((format!("{want} FPS"), format!("{} FPS", f.round())));
                 }
             }
-        } else if e.height.is_some_and(|h| h >= 1440) || e.fps.is_some_and(|f| f > 60) {
+        } else if e.height.is_some_and(|h| h >= 1440) || e.fps.is_some_and(|f| f > 60) || e.fps_mul.is_some() {
             parts.push((crate::enhance::label(&e), String::new()));
         }
         if parts.is_empty() {
@@ -869,7 +911,7 @@ impl Ctl {
 
     /// Without AI only a lower frame rate can be honored (plain FFmpeg).
     fn enhance_without_ai(&self) -> Option<crate::enhance::Enhance> {
-        self.enhance().map(|e| crate::enhance::Enhance { height: None, ..e }).filter(|e| e.fps.is_some())
+        self.enhance().map(|e| crate::enhance::Enhance { height: None, fps_mul: None, ..e }).filter(|e| e.fps.is_some())
     }
 
     fn open_sheet(&mut self, ctx: &str, title: &str, text: String, items: Vec<MenuItem>, foot: &str) {
@@ -938,11 +980,14 @@ impl Ctl {
             _ => "Equilibrado",
         };
         let items = vec![
-            Self::item(&format!("container:{}", next(&["mp4", "mkv", "webm"], &s.container)), &format!("Video: {}", s.container.to_uppercase()), "", false),
-            Self::item(&format!("audio:{}", next(&["mp3", "m4a", "opus", "wav", "flac"], &s.audio_format)), &format!("Audio: {}", s.audio_format.to_uppercase()), "", false),
+            Self::item("style:toggle", if s.window_style == "window" { "Forma: ventana normal" } else { "Forma: óvalo" }, "para los que lloran por todo", false),
             Self::item(&format!("profile:{}", next(&["light", "balanced", "max"], &s.profile)), &format!("Conexiones: {profile}"), "", false),
             if crate::enhance::ai_installed() {
-                Self::item("ai:style", &format!("IA: estilo {}", if s.ai_anime { "Anime" } else { "Real" }), "Real para filmaciones, Anime para dibujos", false)
+                {
+                    let ups = crate::enhance::UPSCALERS;
+                    let cur = ups.iter().find(|u| u.0 == s.ai_upscaler).unwrap_or(&ups[0]);
+                    Self::item("ai:upscaler", &format!("Reescalador: {}", cur.1), cur.2, false)
+                }
             } else {
                 Self::item("ai:install", "Instalar mejoradores IA", "unos 190 MB · más resolución y FPS", false)
             },
@@ -976,6 +1021,19 @@ impl Ctl {
             "ai:install" => {
                 self.close_sheet();
                 self.install_ai();
+            }
+            "ai:upscaler" => {
+                let ups = crate::enhance::UPSCALERS;
+                let s = settings::get(&self.app);
+                let i = ups.iter().position(|u| u.0 == s.ai_upscaler).unwrap_or(0);
+                let next = ups[(i + 1) % ups.len()].0.to_string();
+                settings::update(&self.app, |s| s.ai_upscaler = next);
+                self.open_settings();
+            }
+            "style:toggle" => {
+                settings::update(&self.app, |s| s.window_style = if s.window_style == "window" { "oval".into() } else { "window".into() });
+                self.apply_style();
+                self.open_settings();
             }
             "ai:style" => {
                 settings::update(&self.app, |s| s.ai_anime = !s.ai_anime);
@@ -1076,6 +1134,13 @@ impl Ctl {
                 Err(e) => c.toast(e, true),
             });
         });
+    }
+
+    /// Oval or regular window, from Settings.
+    fn apply_style(&self) {
+        if let Some(ui) = self.ui() {
+            ui.set_squared(settings::get(&self.app).window_style == "window");
+        }
     }
 
     fn install_ai(&mut self) {
@@ -1593,7 +1658,9 @@ pub fn run(guard: crate::instance::Guard) -> Result<(), String> {
 
     // Size: the remembered one, never smaller than the minimum (0.5.x bug).
     if let Some((w, h)) = prefs.size {
-        let (w, h) = window::clamp_size(w, h, None);
+        // Always opens round: the saved size keeps its scale, not its shape.
+        let side = w.max(h);
+        let (w, h) = window::clamp_size(side, side, None);
         ui.window().set_size(slint::LogicalSize::new(w, h));
     }
 
@@ -1652,6 +1719,7 @@ pub fn run(guard: crate::instance::Guard) -> Result<(), String> {
         if !c.prefs.ai_offered && !crate::enhance::ai_installed() {
             c.offer_ai();
         }
+        c.apply_style();
         c.check_update(false);
     });
 

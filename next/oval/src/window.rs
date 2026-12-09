@@ -112,7 +112,7 @@ impl ClickThrough {
         let decided = with_winit(app, |w| {
             let pos = w.inner_position().ok()?;
             let size = w.inner_size();
-            let inside = inside_oval(
+            let inside = app.get_squared() || inside_oval(
                 cx - pos.x as f64,
                 cy - pos.y as f64,
                 size.width as f64,
