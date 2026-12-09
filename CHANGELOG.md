@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-09
+
 ### Oval X, edition features
 
 - Bitrate switch (high / low) with an approximate size per resolution.

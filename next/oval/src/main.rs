@@ -79,6 +79,23 @@ fn main() {
         let code = selftest::run(&args[pos + 1..]);
         std::process::exit(code);
     }
+    if args.iter().any(|a| a == "--version") {
+        println!("Oval X {}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
+    // The same update Settings offers, for scripts and headless machines.
+    if args.iter().any(|a| a == "--update") {
+        std::process::exit(match tauri::async_runtime::block_on(update::run_cli()) {
+            Ok(message) => {
+                println!("{message}");
+                0
+            }
+            Err(e) => {
+                eprintln!("Oval: {e}");
+                1
+            }
+        });
+    }
     // One Oval at a time: a second start (or an oval:// link) wakes the first.
     let Some(guard) = instance::acquire(&args) else {
         return;

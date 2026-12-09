@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Oval X
+Comment=Round video downloader
+Comment[es]=Descargador de video ovalado
+Exec=oval %u
+Icon=io.github.xxkuroikenshixx.oval
+Categories=Network;AudioVideo;
+MimeType=x-scheme-handler/oval;

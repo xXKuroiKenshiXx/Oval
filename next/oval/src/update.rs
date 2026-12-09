@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 
 pub const REPO: &str = "xXKuroiKenshiXx/Oval";
-pub const FLATPAK_ID: &str = "io.github.xxkuroikenshixx.Oval";
+pub const FLATPAK_ID: &str = "io.github.xxkuroikenshixx.oval";
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct Release {
@@ -104,6 +104,22 @@ pub async fn latest() -> Result<Release, String> {
         .json::<Release>()
         .await
         .map_err(|e| e.to_string())
+}
+
+/// `oval --update`: install the newer release without opening the window.
+pub async fn run_cli() -> Result<String, String> {
+    let current = env!("CARGO_PKG_VERSION");
+    let release = latest().await?;
+    if !is_newer(&release.tag_name, current) {
+        return Ok(lf!("Oval {current} está al día", "Oval {current} is up to date"));
+    }
+    let Some(asset) = pick_asset(kind(), &release.assets) else {
+        let url = &release.html_url;
+        return Ok(lf!("Hay una versión nueva: {url}", "A new version is available: {url}"));
+    };
+    install(&release, asset).await?;
+    let tag = &release.tag_name;
+    Ok(lf!("Actualizado a {tag}", "Updated to {tag}"))
 }
 
 /// Downloads `asset`, checks it against the release's SHA256SUMS and puts

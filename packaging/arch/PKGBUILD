@@ -1,22 +1,21 @@
-# Arch Linux package of the release build (repackages the .deb).
+# Arch Linux and AUR (oval-bin): installs the release build.
 #   makepkg -si
 pkgname=oval-bin
-pkgver=0.3.0
+pkgver=1.0.0
 pkgrel=1
-pkgdesc="Minimal oval video downloader"
+pkgdesc="Round video downloader: videos, audio, channels and live streams"
 arch=('x86_64')
 url="https://github.com/xXKuroiKenshiXx/Oval"
 license=('MIT')
-depends=('webkit2gtk-4.1' 'gtk3' 'libsoup3' 'hicolor-icon-theme')
+depends=('fontconfig' 'libxkbcommon' 'libxkbcommon-x11' 'libx11' 'libxcursor' 'libxrandr' 'libxi' 'libglvnd' 'wayland' 'hicolor-icon-theme' 'xdg-utils')
 optdepends=('ffmpeg: used instead of downloading a copy'
             'deno: JavaScript runtime for YouTube, used instead of downloading a copy')
 provides=('oval')
 conflicts=('oval')
 options=('!strip' '!debug')
-source=("https://github.com/xXKuroiKenshiXx/Oval/releases/download/v${pkgver}/Oval_${pkgver}_amd64.deb")
+source=("OvalX-${pkgver}-linux-x86_64.tar.gz::${url}/releases/download/v${pkgver}/OvalX-${pkgver}-linux-x86_64.tar.gz")
 sha256sums=('SKIP')
 
 package() {
-  tar -xf data.tar.* -C "$pkgdir"
-  chmod 755 "$pkgdir/usr/bin/oval"
+  cp -a "$srcdir/usr" "$pkgdir/"
 }

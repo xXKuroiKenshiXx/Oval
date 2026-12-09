@@ -1,87 +1,96 @@
 name: Release
 
+# A tag vX.Y.Z builds, tests and publishes Oval X. A push to the
+# release-test branch does the same without publishing anything.
 on:
   push:
     tags: ["v*"]
+    branches: [release-test]
 
 permissions:
   contents: write
 
+env:
+  VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.0.0' }}
+
 jobs:
   windows:
     runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - uses: actions/setup-node@v4
         with:
-          node-version: 22
-      - name: FFmpeg for compression tests
-        run: choco install ffmpeg -y --no-progress
-      - name: Test
+          workspaces: next/oval
+      - name: Test and build
+        working-directory: next/oval
         run: |
-          node tests/test_urls.cjs
-          cargo test --locked
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Kick extractor tests
+          cargo test --release --locked
+          cargo build --release --locked
+      - name: Installer and portable
+        shell: pwsh
         run: |
-          python -m pip install yt-dlp==2026.08.19
-          python -m unittest discover -s tests -p test_kick_channel.py
-          python -m unittest discover -s tests -p test_light_download.py
-      - name: Build
-        run: npx --yes @tauri-apps/cli@2 build
-      - name: Collect
-        shell: bash
+          $v = "$env:VERSION".TrimStart('v')
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item next/oval/target/release/oval.exe "dist/OvalX-$v-windows-x64.exe"
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
+            if (-not (Test-Path "C:/Program Files (x86)/NSIS/makensis.exe")) { choco install nsis -y --no-progress }
+          }
+          $root = (Get-Location).Path
+          & "C:/Program Files (x86)/NSIS/makensis.exe" /V2 /DVERSION=$v "/DSOURCE=$root\dist\OvalX-$v-windows-x64.exe" "/DOUT=$root\dist\OvalX-$v-windows-x64-setup.exe" packaging/windows/setup.nsi
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Install silently and download through the installed app
+        shell: pwsh
         run: |
-          mkdir dist
-          cp target/release/bundle/nsis/*.exe dist/
-          cp target/release/oval.exe "dist/Oval-${GITHUB_REF_NAME#v}-portable.exe"
+          $v = "$env:VERSION".TrimStart('v')
+          Start-Process "dist/OvalX-$v-windows-x64-setup.exe" -ArgumentList '/S' -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\Oval\oval.exe"
+          if (-not (Test-Path $exe)) { throw "not installed" }
+          choco install ffmpeg -y --no-progress | Out-Null
+          New-Item -ItemType Directory www, out, config | Out-Null
+          ffmpeg -loglevel error -f lavfi -i testsrc=size=320x240:rate=15 -t 2 -pix_fmt yuv420p www/sample.mp4
+          $server = Start-Process python -ArgumentList '-m','http.server','8765','--bind','127.0.0.1','--directory','www' -PassThru
+          Start-Sleep 3
+          $env:OVAL_CONFIG_DIR = "$PWD\config"
+          $p = Start-Process $exe -ArgumentList '--selftest','--folder',"$PWD\out",'http://127.0.0.1:8765/sample.mp4' -Wait -PassThru -RedirectStandardOutput selftest.log
+          Get-Content selftest.log
+          Stop-Process $server
+          if ($p.ExitCode) { throw "selftest failed" }
       - uses: actions/upload-artifact@v4
         with:
           name: windows
           path: dist/*
 
   linux:
-    # The oldest supported runner, so the AppImage runs on older distros too.
+    # The oldest supported runner, so the build runs on older distros too.
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
       - name: System libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file \
-            libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf ffmpeg
+          sudo apt-get install -y pkg-config libfontconfig1-dev libxkbcommon-dev rpm desktop-file-utils
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - uses: actions/setup-node@v4
         with:
-          node-version: 22
-      - name: Test
+          workspaces: next/oval
+      - name: Test and build
+        working-directory: next/oval
         run: |
-          node tests/test_urls.cjs
-          cargo test --locked
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Kick extractor tests
-        run: |
-          python -m pip install yt-dlp==2026.08.19
-          python -m unittest discover -s tests -p test_kick_channel.py
-      - name: Build
-        run: npx --yes @tauri-apps/cli@2 build --bundles appimage,deb,rpm
-      - name: Collect
-        run: |
-          mkdir dist
-          cp target/release/bundle/appimage/*.AppImage target/release/bundle/deb/*.deb             target/release/bundle/rpm/*.rpm dist/
+          cargo test --release --locked
+          cargo build --release --locked
+      - name: Packages
+        run: sh packaging/linux/build.sh next/oval/target/release/oval "${VERSION#v}" dist
       - uses: actions/upload-artifact@v4
         with:
           name: linux
           path: dist/*
 
-  # Flatpak, Void and Arch packages repackage the .deb built above.
   flatpak:
     needs: linux
     runs-on: ubuntu-latest
@@ -94,16 +103,17 @@ jobs:
         with:
           name: linux
           path: linux
-      - name: Build
+      - name: Build and check
         run: |
-          cp linux/*.deb packaging/flatpak/oval.deb
+          cp linux/*.tar.gz packaging/flatpak/oval.tar.gz
           # The container already has the GNOME runtime and SDK; updating them
           # inside the container fails, so build with what is installed.
           flatpak-builder --disable-updates --disable-rofiles-fuse --repo=repo --force-clean \
             build packaging/flatpak/io.github.xxkuroikenshixx.oval.yml
+          flatpak-builder --run build packaging/flatpak/io.github.xxkuroikenshixx.oval.yml oval --version
           mkdir dist
           flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
-            repo "dist/Oval_${GITHUB_REF_NAME#v}_x86_64.flatpak" io.github.xxkuroikenshixx.oval
+            repo "dist/OvalX-${VERSION#v}-x86_64.flatpak" io.github.xxkuroikenshixx.oval
       - uses: actions/upload-artifact@v4
         with:
           name: flatpak
@@ -118,19 +128,18 @@ jobs:
         with:
           name: linux
           path: linux
-      - name: Void Linux
+      - name: Arch and Void packages
         run: |
           mkdir -p dist
-          docker run --rm -v "$PWD:/w" ghcr.io/void-linux/void-glibc-full:latest             sh /w/packaging/void/build.sh /w/linux/Oval_${GITHUB_REF_NAME#v}_amd64.deb "${GITHUB_REF_NAME#v}" /w/dist
-      - name: Arch Linux
-        run: |
-          docker run --rm -v "$PWD:/w" -e VERSION="${GITHUB_REF_NAME#v}" archlinux:latest bash -c '
+          docker run --rm -v "$PWD:/w" ghcr.io/void-linux/void-glibc-full:latest \
+            sh /w/packaging/void/build.sh "/w/linux/OvalX-${VERSION#v}-linux-x86_64.tar.gz" "${VERSION#v}" /w/dist
+          docker run --rm -v "$PWD:/w" -e V="${VERSION#v}" archlinux:latest bash -c '
             set -e
             pacman -Syu --noconfirm --needed base-devel > /dev/null
             useradd -m builder
             cp -r /w/packaging/arch /home/builder/pkg
-            cp /w/linux/*.deb /home/builder/pkg/
-            sed -i "s/^pkgver=.*/pkgver=$VERSION/" /home/builder/pkg/PKGBUILD
+            cp /w/linux/*.tar.gz /home/builder/pkg/
+            sed -i "s/^pkgver=.*/pkgver=$V/" /home/builder/pkg/PKGBUILD
             chown -R builder /home/builder/pkg
             su builder -c "cd /home/builder/pkg && makepkg --nodeps"
             cp /home/builder/pkg/*.pkg.tar.zst /w/dist/'
@@ -139,9 +148,88 @@ jobs:
           name: distros
           path: dist/*
 
+  # Every package is installed with its own distribution's tools, then used.
+  test:
+    needs: [linux, distros]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: debian
+            image: debian:12
+            run: |
+              apt-get update -qq
+              apt-get install -y -qq ffmpeg python3 xvfb xauth libgl1-mesa-dri ca-certificates /w/pkg/*.deb > /dev/null
+              sh /w/packaging/test/smoke.sh
+          - name: ubuntu
+            image: ubuntu:24.04
+            run: |
+              apt-get update -qq
+              DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ffmpeg python3 xvfb xauth libgl1-mesa-dri ca-certificates /w/pkg/*.deb > /dev/null
+              sh /w/packaging/test/smoke.sh
+          - name: fedora
+            image: fedora:latest
+            run: |
+              dnf install -y -q ffmpeg-free python3 xorg-x11-server-Xvfb xorg-x11-xauth mesa-dri-drivers /w/pkg/*.rpm > /dev/null
+              sh /w/packaging/test/smoke.sh
+          - name: arch
+            image: archlinux:latest
+            run: |
+              pacman -Syu --noconfirm --needed ffmpeg python xorg-server-xvfb xorg-xauth mesa > /dev/null
+              pacman -U --noconfirm /w/pkg/*.pkg.tar.zst > /dev/null
+              sh /w/packaging/test/smoke.sh
+          - name: void
+            image: ghcr.io/void-linux/void-glibc-full:latest
+            run: |
+              xbps-install -Syu xbps > /dev/null
+              xbps-install -y ffmpeg python3 xvfb-run xauth mesa-dri > /dev/null
+              xbps-rindex -a /w/pkg/*.xbps > /dev/null
+              xbps-install -y -R /w/pkg -R https://repo-default.voidlinux.org/current oval > /dev/null
+              sh /w/packaging/test/smoke.sh
+          - name: appimage
+            image: ubuntu:22.04
+            run: |
+              apt-get update -qq
+              apt-get install -y -qq ffmpeg python3 xvfb xauth libgl1 libegl1 libgl1-mesa-dri libfontconfig1 libxkbcommon0 libxkbcommon-x11-0 libx11-6 libxcursor1 libxrandr2 libxi6 ca-certificates > /dev/null
+              chmod +x /w/pkg/*.AppImage
+              APPIMAGE_EXTRACT_AND_RUN=1 sh /w/packaging/test/smoke.sh "$(ls /w/pkg/*.AppImage)"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: pkg
+          merge-multiple: true
+          pattern: "{linux,distros}"
+      - name: Install and use it
+        env:
+          SCRIPT: ${{ matrix.run }}
+        run: docker run --rm -v "$PWD:/w" -e SCRIPT ${{ matrix.image }} sh -ec "$SCRIPT"
+
+  freebsd:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: vmactions/freebsd-vm@v1
+        with:
+          usesh: true
+          envs: VERSION
+          copyback: true
+          prepare: pkg install -y rust pkgconf fontconfig libxkbcommon mesa-libs mesa-dri yt-dlp ffmpeg python3 xorg-vfbserver xauth xvfb-run
+          run: |
+            sh packaging/freebsd/build.sh "${VERSION#v}" dist
+            pkg add dist/*.pkg
+            sh packaging/test/smoke.sh
+            rm -rf next/oval/target
+      - name: Name the package
+        run: sudo mv dist/oval-*.pkg "dist/OvalX-${VERSION#v}-freebsd-x86_64.pkg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: freebsd
+          path: dist/*
+
+  # The Android app still has the previous (0.5) interface.
   android:
-    # Paused: releases ship Windows and Linux only for now.
-    if: ${{ false }}
     runs-on: ubuntu-latest
     env:
       KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
@@ -149,11 +237,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Require Android signing key
-        run: |
-          test -n "$KEYSTORE_B64" && test -n "$KEYSTORE_PASSWORD" || {
-            echo "Android signing secrets are missing; refusing to publish a release without its APK."
-            exit 1
-          }
+        run: test -n "$KEYSTORE_B64" && test -n "$KEYSTORE_PASSWORD"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -162,7 +246,6 @@ jobs:
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
             "platforms;android-37.0" "build-tools;35.0.0" "ndk;27.2.12479018"
-          test -d "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64"
           echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -172,8 +255,6 @@ jobs:
         with:
           node-version: 22
       - name: Signing key
-        # Without the secrets the APK would be unsigned (not installable), so it is skipped.
-        if: env.KEYSTORE_B64 != ''
         run: |
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/oval.jks"
           {
@@ -183,24 +264,20 @@ jobs:
             echo "keyPassword=$KEYSTORE_PASSWORD"
           } > gen/android/keystore.properties
       - name: Build
-        if: env.KEYSTORE_B64 != ''
-        run: npx --yes @tauri-apps/cli@2 android build --apk --target aarch64 armv7
-      - name: Collect
-        if: env.KEYSTORE_B64 != ''
         run: |
+          npx --yes @tauri-apps/cli@2 android build --apk --target aarch64 armv7
           mkdir dist
-          cp gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk \
-            "dist/Oval_${GITHUB_REF_NAME#v}_android.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose \
-            "dist/Oval_${GITHUB_REF_NAME#v}_android.apk"
+          app=$(sed -n 's/.*"version": "\([^"]*\)".*/\1/p' tauri.conf.json)
+          cp gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk "dist/Oval_${app}_android.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "dist/Oval_${app}_android.apk"
       - uses: actions/upload-artifact@v4
-        if: env.KEYSTORE_B64 != ''
         with:
           name: android
           path: dist/*
 
   publish:
-    needs: [windows, linux, flatpak, distros]
+    if: github.ref_type == 'tag'
+    needs: [windows, linux, flatpak, distros, test, freebsd, android]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -208,35 +285,66 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - name: Browser extension
+      - name: Browser extension and checksums
         run: |
+          v="${VERSION#v}"
           python3 extension/build.py
-          cp extension/dist/oval-extension-chromium.zip "dist/Oval_${GITHUB_REF_NAME#v}_extension-chromium.zip"
-          cp extension/dist/oval-extension-firefox.zip "dist/Oval_${GITHUB_REF_NAME#v}_extension-firefox.zip"
+          cp extension/dist/oval-extension-chromium.zip "dist/OvalX-$v-extension-chromium.zip"
+          cp extension/dist/oval-extension-firefox.zip "dist/OvalX-$v-extension-firefox.zip"
+          for f in windows-x64.exe windows-x64-setup.exe x86_64.AppImage amd64.deb x86_64.rpm \
+                   x86_64.flatpak linux-x86_64.tar.gz freebsd-x86_64.pkg; do
+            test -s "dist/OvalX-$v-$f" || { echo "Missing: OvalX-$v-$f"; exit 1; }
+          done
+          test -s dist/oval-bin-$v-1-x86_64.pkg.tar.zst
+          test -s dist/oval-${v}_1.x86_64.xbps
+          # the updater refuses a download that is not listed here
+          (cd dist && sha256sum * > ../SHA256SUMS) && mv SHA256SUMS dist/
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          for file in \
-            "Oval-${version}-portable.exe" "Oval_${version}_x64-setup.exe" \
-            "Oval_${version}_amd64.AppImage" "Oval_${version}_amd64.deb" \
-            "Oval-${version}-1.x86_64.rpm" "Oval_${version}_x86_64.flatpak" \
-            "oval-bin-${version}-1-x86_64.pkg.tar.zst" "oval-${version}_1.x86_64.xbps" \
-            "Oval_${version}_extension-chromium.zip" "Oval_${version}_extension-firefox.zip"; do
-            test -s "dist/$file" || { echo "Missing release asset: $file"; exit 1; }
-          done
-          notes=$(awk -v v="$version" 'index($0, "## [" v "]") == 1 {f=1; next} /^## / {f=0} f' CHANGELOG.md)
-          printf '%s\n' "${notes:-Oval ${version}}" > "$RUNNER_TEMP/oval-release-notes.md"
-          # A release may already exist (published by hand with a signed APK);
-          # then just add or refresh the files built here.
-          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
-            gh release edit "$GITHUB_REF_NAME" --title "Oval ${version}" \
-              --notes-file "$RUNNER_TEMP/oval-release-notes.md"
+          v="${VERSION#v}"
+          notes=$(awk -v v="$v" 'index($0, "## [" v "]") == 1 {f=1; next} /^## / {f=0} f' CHANGELOG.md)
+          printf '%s\n' "${notes:-Oval X $v}" > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" --title "Oval X $v" --notes-file "$RUNNER_TEMP/notes.md" dist/*
+
+  # The published release, taken as an update by a build that thinks it is old.
+  update:
+    if: github.ref_type == 'tag'
+    needs: publish
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: next/oval
+      - name: System libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y pkg-config libfontconfig1-dev libxkbcommon-dev
+      - name: An old Oval updates itself
+        run: |
+          sed -i '0,/^version = .*/s//version = "0.9.0"/' next/oval/Cargo.toml
+          (cd next/oval && cargo build --release)
+          v="${VERSION#v}"
+          mkdir old
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp next/oval/target/release/oval.exe old/oval.exe
+            old/oval.exe --update | cat
+            got=old/oval.exe
+            want="OvalX-$v-windows-x64.exe"
           else
-            gh release create "$GITHUB_REF_NAME" \
-              --title "Oval ${version}" \
-              --notes-file "$RUNNER_TEMP/oval-release-notes.md" \
-              dist/*
+            cp next/oval/target/release/oval old/OvalX.AppImage
+            APPIMAGE="$PWD/old/OvalX.AppImage" old/OvalX.AppImage --update
+            got=old/OvalX.AppImage
+            want="OvalX-$v-x86_64.AppImage"
           fi
+          curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/$VERSION/SHA256SUMS" -o sums
+          test "$(sha256sum "$got" | cut -c1-64)" = "$(grep " $want\$" sums | cut -c1-64)"
+          echo "UPDATE ok"

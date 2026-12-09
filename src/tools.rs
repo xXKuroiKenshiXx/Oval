@@ -88,6 +88,18 @@ pub async fn ensure(app: &AppHandle) -> Result<Tools, String> {
         .await
         .map_err(|e| e.to_string())?;
 
+    // The published engine builds do not run on FreeBSD: use the ports.
+    if cfg!(target_os = "freebsd") {
+        let ytdlp = which("yt-dlp").ok_or(tl!("Instala el motor: pkg install yt-dlp ffmpeg", "Install the engine: pkg install yt-dlp ffmpeg"))?;
+        if which(FFMPEG).is_none() {
+            return Err(tl!("Instala FFmpeg: pkg install ffmpeg", "Install FFmpeg: pkg install ffmpeg").into());
+        }
+        let tools = Tools { ytdlp, ffmpeg_dir: None, deno: None };
+        *guard = Some(tools.clone());
+        emit(app, true, "Listo", None);
+        return Ok(tools);
+    }
+
     let ytdlp_home = dir.join("yt-dlp");
     let mut ytdlp = find_ytdlp(&ytdlp_home);
     if ytdlp.is_none() {
@@ -216,7 +228,7 @@ pub async fn update_in_background(app: AppHandle) {
 /// Without a JavaScript runtime YouTube hides formats and blocks sooner.
 async fn ensure_js_runtime(app: &AppHandle) {
     let node = if cfg!(windows) { "node.exe" } else { "node" };
-    if which(target::DENO).is_some() || which(node).is_some() {
+    if cfg!(target_os = "freebsd") || which(target::DENO).is_some() || which(node).is_some() {
         return;
     }
     let home = bin_dir().join("deno");
