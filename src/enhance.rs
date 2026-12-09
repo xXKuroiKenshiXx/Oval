@@ -63,7 +63,8 @@ pub fn plan(h: u32, fps: f64, e: &Enhance) -> Vec<Step> {
         steps.push(Step::Upscale { scale });
     }
     if let Some(t) = want_fps.filter(|&t| t as f64 > fps) {
-        let mul = ((t as f64 / fps.max(1.0)).ceil() as u32).clamp(2, 8);
+        // 60 from 29.97 is x2, not x3: allow a hair of rounding.
+        let mul = ((t as f64 / fps.max(1.0) - 0.01).ceil() as u32).clamp(2, 8);
         steps.push(Step::Interpolate { mul });
     }
     if want_h.is_some() || want_fps.is_some() {
