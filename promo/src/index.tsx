@@ -10,27 +10,37 @@ const Logo: React.FC<{ file: string; width: number; style?: React.CSSProperties 
   <Img src={staticFile(file)} style={{ width, height: width, ...style }} />
 );
 
-/** Old logo, a flash, the new one with the X, then the name. */
+/** The old logo winds up, the new one slams in, and the X lands on the name. */
 const Intro: React.FC = () => {
   const frame = useCurrentFrame();
   const first = useIn(0, theme.spring.bouncy);
-  const swap = sec(1.8);
-  const second = useIn(swap, theme.spring.bouncy);
-  const flash = interpolate(frame, [swap - 3, swap, swap + 14], [0, 0.85, 0], { ...clamp, easing: theme.ease.out });
-  const spin = interpolate(frame, [sec(0.9), swap], [0, 1], { ...clamp, easing: theme.ease.in });
-  const ring = interpolate(frame, [swap, swap + 24], [0, 1], { ...clamp, easing: theme.ease.out });
+  const hit = sec(1.8);
+  const mark = hit + 12;
+  const windup = interpolate(frame, [sec(1.1), hit], [0, 1], { ...clamp, easing: theme.ease.in });
+  const slam = interpolate(frame, [hit, hit + 7], [0, 1], { ...clamp, easing: theme.ease.out });
+  const xSlam = interpolate(frame, [mark, mark + 6], [0, 1], { ...clamp, easing: theme.ease.out });
+  const shake = (from: number, force: number) =>
+    frame >= from && frame < from + 14 ? Math.sin((frame - from) * 2.7) * (1 - (frame - from) / 14) * force : 0;
+  const flash = interpolate(frame, [hit - 1, hit, hit + 12], [0, 1, 0], { ...clamp, easing: theme.ease.out });
+  const ring = (from: number) => interpolate(frame, [from, from + 22], [0, 1], { ...clamp, easing: theme.ease.out });
+  const tremble = Math.sin(frame * 3.1) * windup * 9;
   return (
-    <AbsoluteFill style={center}>
-      <div style={{ position: "relative", width: 460, height: 460 }}>
-        <div style={{ position: "absolute", inset: 0, borderRadius: "50%", border: `5px solid ${theme.colors.mint}`, opacity: ring > 0 ? 1 - ring : 0, transform: `scale(${0.8 + ring})` }} />
-        {frame < swap ? (
-          <Logo file="logo-old.png" width={460} style={{ opacity: first, transform: `scale(${(0.7 + 0.3 * first) * (1 - 0.35 * spin)}) rotate(${spin * 25}deg)` }} />
+    <AbsoluteFill style={{ ...center, gap: 20, transform: `translate(${shake(hit, 46) + shake(mark, 22)}px, ${shake(hit, 30)}px)` }}>
+      <div style={{ position: "relative", width: 480, height: 480 }}>
+        {[hit, hit + 5].map((from) => (
+          <div key={from} style={{ position: "absolute", inset: 0, borderRadius: "50%", border: `${14 * (1 - ring(from))}px solid ${theme.colors.mint}`, opacity: frame >= from ? 1 - ring(from) : 0, transform: `scale(${0.8 + 1.8 * ring(from)})` }} />
+        ))}
+        {frame < hit ? (
+          <Logo file="logo-old.png" width={480} style={{ opacity: first, transform: `translateX(${tremble}px) scale(${(0.7 + 0.3 * first) * (1 - 0.3 * windup)})` }} />
         ) : (
-          <Logo file="logo-new.png" width={460} style={{ opacity: second, transform: `scale(${0.6 + 0.4 * second}) rotate(${(1 - second) * -25}deg)` }} />
+          <Logo file="logo-new.png" width={480} style={{ transform: `scale(${2.7 - 1.7 * slam}) rotate(${(1 - slam) * -18}deg)`, filter: `blur(${(1 - slam) * 14}px)` }} />
         )}
       </div>
-      <div style={{ height: 130 }}>
-        {frame >= swap + 8 ? <Title text="OVAL X" size={104} delay={swap + 8} /> : null}
+      <div style={{ display: "flex", alignItems: "baseline", gap: 34, height: 190, fontSize: 150, fontWeight: 800, color: theme.colors.text, letterSpacing: "0.04em" }}>
+        <span style={{ opacity: first, transform: `translateY(${(1 - first) * 40}px)` }}>{frame < hit ? "oval" : "Oval"}</span>
+        {frame >= mark ? (
+          <span style={{ display: "inline-block", color: theme.colors.mint, transform: `scale(${4 - 3 * xSlam}) rotate(${(1 - xSlam) * 40}deg)`, opacity: 0.2 + 0.8 * xSlam, textShadow: `0 0 50px ${theme.colors.mint}88` }}>X</span>
+        ) : null}
       </div>
       <AbsoluteFill style={{ background: theme.colors.mint, opacity: flash, mixBlendMode: "screen" }} />
     </AbsoluteFill>
@@ -126,12 +136,17 @@ const Squared: React.FC = () => {
 const Outro: React.FC = () => {
   const frame = useCurrentFrame();
   const p = useIn(0, theme.spring.bouncy);
+  const name = useIn(22, theme.spring.bouncy);
   return (
     <AbsoluteFill style={center}>
-      <Logo file="logo-new.png" width={320} style={{ opacity: p, transform: `translateY(${Math.sin(frame / 25) * 7}px) scale(${0.7 + 0.3 * p})` }} />
-      <Title text="Menos RAM. Más compatibilidad. Oval X." size={70} delay={8} />
-      <Sub text="Pronto en la mayor cantidad posible de plataformas y repositorios oficiales." delay={24} />
-      <Sub text="github.com/xXKuroiKenshiXx/Oval" delay={36} />
+      <Logo file="logo-new.png" width={270} style={{ opacity: p, transform: `translateY(${Math.sin(frame / 25) * 7}px) scale(${0.7 + 0.3 * p})` }} />
+      <Title text="Menos uso de RAM. Más compatibilidad." size={70} delay={8} />
+      <div style={{ display: "flex", gap: 30, fontSize: 132, fontWeight: 800, color: theme.colors.text, opacity: name, transform: `scale(${1.8 - 0.8 * name})` }}>
+        <span>Oval</span>
+        <span style={{ color: theme.colors.mint, textShadow: `0 0 44px ${theme.colors.mint}88` }}>X</span>
+      </div>
+      <Sub text="Pronto en la mayor cantidad posible de plataformas y repositorios oficiales." delay={34} />
+      <Sub text="github.com/xXKuroiKenshiXx/Oval" delay={44} />
     </AbsoluteFill>
   );
 };
@@ -170,9 +185,12 @@ const Promo: React.FC = () => {
       <Finish />
 
       {/* sound */}
-      <Audio src={staticFile("music.wav")} volume={0.55} />
-      <Sequence from={sec(1.1)}><Audio src={staticFile("whoosh.wav")} volume={0.6} /></Sequence>
-      <Sequence from={sec(1.8)}><Audio src={staticFile("chime.wav")} volume={0.9} /></Sequence>
+      <Audio src={staticFile("music.wav")} volume={(f) => (f < sec(2.4) ? 0.25 : 0.65)} />
+      <Sequence from={sec(1.05)}><Audio src={staticFile("riser.wav")} volume={0.7} /></Sequence>
+      <Sequence from={sec(1.8)}><Audio src={staticFile("boom.wav")} volume={1} /></Sequence>
+      <Sequence from={sec(2.2)}><Audio src={staticFile("boom.wav")} volume={0.8} /></Sequence>
+      <Sequence from={sec(2.2)}><Audio src={staticFile("chime.wav")} volume={0.8} /></Sequence>
+      <Sequence from={sec(37.7)}><Audio src={staticFile("boom.wav")} volume={0.6} /></Sequence>
       <Sequence from={sec(30)}><Audio src={staticFile("scratch.wav")} volume={1} /></Sequence>
       <Sequence from={sec(30.7)}><Audio src={staticFile("pop.wav")} volume={0.7} /></Sequence>
       <Sequence from={sec(33.9)}><Audio src={staticFile("knock.wav")} volume={1} /></Sequence>

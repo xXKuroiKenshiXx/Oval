@@ -66,26 +66,57 @@ def note(semitones):
     return 220.0 * 2 ** (semitones / 12)
 
 
+def lowpass(x, k):
+    return np.convolve(x, np.ones(k) / k, mode="same")
+
+
+def keys(freq, seconds):
+    """Electric piano: a sine bent by its own octave (FM)."""
+    x = t(seconds)
+    mod = np.sin(2 * np.pi * freq * 2 * x) * 1.6 * np.exp(-x * 7)
+    return np.sin(2 * np.pi * freq * x + mod) * np.exp(-x * 5) * np.minimum(x / 0.003, 1)
+
+
+def pluck_bass(freq, seconds):
+    x = t(seconds)
+    saw = 2 * ((freq * x) % 1) - 1
+    bright = np.exp(-x * 22)
+    body = saw * bright + lowpass(saw, 60) * (1 - bright) * 2.2
+    return body * np.minimum(x / 0.002, 1) * np.minimum((seconds - x) / 0.02, 1)
+
+
+def snap():
+    x = t(0.1)
+    n = rng.standard_normal(len(x))
+    return (n - lowpass(n, 6)) * np.exp(-x * 55)
+
+
 def music():
+    """Funk groove, 120 BPM, swung sixteenths: Em7 - A7."""
     track = np.zeros(int(STOP * RATE))
-    # Am - F - C - G, one bar each
-    chords = [(0, 3, 7), (-4, 0, 3), (3, 7, 10), (-2, 2, 5)]
-    for b in range(int(STOP / BEAT)):
-        at, chord = b * BEAT, chords[(b // 4) % 4]
-        if b >= 4:
-            add(track, at, kick(), 0.8)
-            add(track, at + BEAT / 2, hat(), 0.35)
-        if b >= 8 and b % 2:
-            add(track, at, clap(), 0.28)
-        if b % 4 == 0:  # soft pad
-            for s in chord:
-                x = t(4 * BEAT)
-                env = np.minimum(x / 0.4, 1) * np.minimum((4 * BEAT - x) / 0.3, 1)
-                add(track, at, (np.sin(2 * np.pi * note(s) * x) + np.sin(2 * np.pi * note(s) * 1.004 * x)) * env, 0.07)
-        add(track, at, tone(note(chord[0] - 12), BEAT * 0.9, 6), 0.35)  # bass
-        for k in range(2):  # pluck arpeggio
-            s = chord[(b * 2 + k) % 3] + 12
-            add(track, at + k * BEAT / 2, tone(note(s), 0.35, 11), 0.13 if b >= 8 else 0.07)
+    step = BEAT / 4
+    chords = [(10, 14, 17, 22), (13, 16, 19, 22)]  # over A=220: Em7, A7
+    roots = [-17, -12]  # E, A
+    # sixteenth positions in one bar -> semitones above the root
+    line = {0: 0, 3: 0, 4: 12, 7: 10, 10: 0, 11: 3, 13: 5, 14: 7}
+    for bar in range(int(STOP / (4 * BEAT))):
+        chord, root = chords[bar % 2], roots[bar % 2]
+        for i in range(16):
+            at = bar * 4 * BEAT + i * step + (step * 0.22 if i % 2 else 0)
+            if i in line:
+                add(track, at, pluck_bass(note(root + line[i] - 12), step * 1.7), 0.2)
+            if bar >= 1 and i % 4 == 0:
+                add(track, at, kick(), 0.75)
+            if bar >= 1 and i in (4, 12):
+                add(track, at, clap(), 0.4)
+                add(track, at, snap(), 0.2)
+            add(track, at, hat(), (0.3, 0.1, 0.18, 0.1)[i % 4] if bar >= 2 else 0.08)
+            if i in (2, 6, 9, 14):  # off-beat chord stabs
+                for s_ in chord:
+                    add(track, at, keys(note(s_), 0.3), 0.065)
+        if bar >= 4 and bar % 2 == 0:  # a short answer on top, every other bar
+            for k, (i, s_) in enumerate(((0, 29), (3, 26), (6, 22), (8, 24), (11, 22))):
+                add(track, bar * 4 * BEAT + i * step, keys(note(s_), 0.4), 0.09)
     return track
 
 
@@ -124,6 +155,20 @@ def chime():
     return out
 
 
+def boom():
+    x = t(1.1)
+    low = np.sin(2 * np.pi * (38 * x + 130 * (1 - np.exp(-x * 14)) / 14)) * np.exp(-x * 4.5)
+    crack = rng.standard_normal(len(x)) * np.exp(-x * 38) * 0.7
+    return np.tanh((low * 1.8 + crack))
+
+
+def riser():
+    x = t(0.75)
+    n = rng.standard_normal(len(x))
+    tone_ = np.sin(2 * np.pi * np.cumsum(np.linspace(200, 1500, len(x))) / RATE)
+    return (n - lowpass(n, 10) + tone_ * 0.6) * (x / 0.75) ** 2.5
+
+
 def knock():
     x = t(0.12)
     body = np.sin(2 * np.pi * 190 * x) + 0.6 * np.sin(2 * np.pi * 470 * x)
@@ -138,7 +183,7 @@ def pop():
 if __name__ == "__main__":
     PUBLIC.mkdir(exist_ok=True)
     save("music.wav", tape_stop(music()))
-    for name, sound in (("scratch", scratch()), ("whoosh", whoosh()), ("chime", chime()), ("knock", knock()), ("pop", pop())):
+    for name, sound in (("scratch", scratch()), ("whoosh", whoosh()), ("chime", chime()), ("knock", knock()), ("pop", pop()), ("boom", boom()), ("riser", riser())):
         save(f"{name}.wav", sound)
     # outro: a small pad under the end card
     outro = np.zeros(int((TOTAL - END_CARD) * RATE))
