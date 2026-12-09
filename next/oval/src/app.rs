@@ -29,6 +29,10 @@ struct Prefs {
     q_video: String,
     q_audio: String,
     q_live: String,
+    /// Target frame rate ("" = the video's own).
+    q_fps: String,
+    /// The optional AI pack was offered once already.
+    ai_offered: bool,
     size: Option<(f32, f32)>,
 }
 
@@ -40,6 +44,8 @@ impl Default for Prefs {
             q_video: String::new(),
             q_audio: String::new(),
             q_live: String::new(),
+            q_fps: String::new(),
+            ai_offered: false,
             size: None,
         }
     }
@@ -144,6 +150,9 @@ struct Tracks {
     list: Vec<crate::tracks::AudioTrack>,
     lang: String,
     ticket: u64,
+    /// Best height and frame rate of the probed link.
+    height: Option<u32>,
+    fps: Option<f64>,
 }
 
 struct Ctl {
@@ -158,6 +167,12 @@ struct Ctl {
     channel: Channel,
     tracks: Tracks,
     menu_ctx: String,
+    /// What the round popup is showing: "settings", "ai-offer", "notice".
+    sheet_ctx: String,
+    /// The newer release found at launch.
+    release: Option<crate::update::Release>,
+    /// The link waiting for the AI notice to be answered.
+    pending: Option<String>,
     last_clip: String,
     toast: Timer,
     track_timer: Timer,
@@ -187,6 +202,20 @@ fn later(f: impl FnOnce(&mut Ctl) + Send + 'static) {
 }
 
 // ------------------------------------------------------------------ quality
+
+const FPS: &[&str] = &["", "10", "24", "25", "30", "50", "60", "120", "144", "240"];
+
+const AI_OFFER: &str = "A veces un video no llega a la resolución o los FPS que elegís. Con los mejoradores IA (Real-ESRGAN y RIFE, gratuitos y de código abierto), Oval descarga la mejor versión disponible y la lleva hasta lo que pediste. Son opcionales y se instalan una sola vez.";
+
+/// Oval's own settings folder (or the test one).
+fn config_dir() -> Option<PathBuf> {
+    if let Some(dir) = std::env::var_os("OVAL_CONFIG_DIR") {
+        return Some(PathBuf::from(dir));
+    }
+    let d = dirs::config_dir()?.join("Oval");
+    let _ = std::fs::create_dir_all(&d);
+    Some(d)
+}
 
 const Q_VIDEO: &[(&str, &str, &str)] = &[
     ("", "Máxima", "Máx"),
@@ -267,6 +296,7 @@ impl Ctl {
         ui.set_q_link(label(m).into());
         ui.set_q_channel(label(m).into());
         ui.set_q_live(label("live").into());
+        ui.set_q_fps(if self.prefs.q_fps.is_empty() { "FPS".into() } else { format!("{} FPS", self.prefs.q_fps).into() });
         ui.set_mode(self.prefs.mode.clone().into());
     }
 
@@ -548,7 +578,41 @@ impl Ctl {
 
     // ---------------------------------------------------------- links
 
+    /// Asks first when the choice needs AI on this link (the notice the
+    /// user sees every time), otherwise downloads right away.
     fn add_links(&mut self, text: &str) -> bool {
+        let urls = logic::extract_urls(text);
+        if urls.len() == 1
+            && urls[0] == self.tracks.url
+            && !logic::is_collection(&urls[0])
+            && !logic::is_live(&urls[0])
+        {
+            if let Some(msg) = self.needs_ai("link") {
+                self.pending = Some(text.to_string());
+                self.show_notice(msg);
+                return true;
+            }
+        }
+        self.add_links_now(text, crate::enhance::ai_installed())
+    }
+
+    fn add_links_now(&mut self, text: &str, use_ai: bool) -> bool {
+        if use_ai && !crate::enhance::ai_installed() {
+            // Accepted in the notice: install first, then download.
+            let text = text.to_string();
+            let app = self.app.clone();
+            self.toast("Instalando mejoradores IA…", false);
+            async_runtime::spawn(async move {
+                let r = crate::enhance::install_ai(&app).await;
+                later(move |c| match r {
+                    Ok(()) => {
+                        c.add_links_now(&text, true);
+                    }
+                    Err(e) => c.toast(e, true),
+                });
+            });
+            return true;
+        }
         let urls = logic::extract_urls(text);
         if urls.is_empty() {
             self.shake("link");
@@ -576,7 +640,8 @@ impl Ctl {
             } else {
                 let audio = (single && self.tracks.url == *url && !self.tracks.lang.is_empty())
                     .then(|| self.tracks.lang.clone());
-                let item = NewJob { url: url.clone(), audio, ..NewJob::default() };
+                let enhance = if use_ai { self.enhance() } else { self.enhance_without_ai() };
+                let item = NewJob { url: url.clone(), audio, enhance, ..NewJob::default() };
                 let q = self.quality("link");
                 self.app.state::<Queue>().add(&self.app, vec![item], self.mode(), q.as_deref(), None, false);
             }
@@ -622,10 +687,12 @@ impl Ctl {
             let app = app.clone();
             let url = url.clone();
             async_runtime::spawn(async move {
-                if let Ok(list) = crate::tracks::list(&app, &url).await {
+                if let Ok(info) = crate::tracks::inspect(&app, &url).await {
                     later(move |c| {
                         if c.tracks.ticket == ticket {
-                            c.tracks.list = list;
+                            c.tracks.list = info.tracks;
+                            c.tracks.height = info.height;
+                            c.tracks.fps = info.fps;
                             c.render_tracks();
                         }
                     });
@@ -643,6 +710,9 @@ impl Ctl {
             return;
         }
         self.menu_ctx = ctx.into();
+        // Exact "IA" badges only where the video was probed (one link).
+        let probed = ctx == "link" || ctx == "fps";
+        let (vh, vfps) = if probed { (self.tracks.height, self.tracks.fps) } else { (None, None) };
         let items: Vec<MenuItem> = if ctx == "track" {
             ui.set_menu_title("PISTA DE AUDIO".into());
             std::iter::once(MenuItem {
@@ -650,87 +720,62 @@ impl Ctl {
                 label: "Automática".into(),
                 note: "la principal del video".into(),
                 on: self.tracks.lang.is_empty(),
+                ai: false,
             })
             .chain(self.tracks.list.iter().map(|t| MenuItem {
                 value: t.lang.clone().into(),
                 label: t.label.clone().into(),
                 note: if t.original { "original".into() } else { "".into() },
                 on: t.lang == self.tracks.lang,
+                ai: false,
             }))
             .collect()
+        } else if ctx.starts_with("fps") {
+            ui.set_menu_title("FOTOGRAMAS POR SEGUNDO".into());
+            let cur = self.prefs.q_fps.clone();
+            let mut values: Vec<String> = FPS.iter().map(|v| v.to_string()).collect();
+            if !cur.is_empty() && !values.contains(&cur) {
+                values.push(cur.clone());
+            }
+            values
+                .iter()
+                .map(|v| {
+                    let n: Option<f64> = v.parse().ok();
+                    MenuItem {
+                        value: v.clone().into(),
+                        label: if v.is_empty() { "Original".into() } else { format!("{v} FPS").into() },
+                        note: match (v.as_str(), vfps) {
+                            ("", Some(f)) => format!("{} FPS del video", f.round()).into(),
+                            ("", None) => "los del video".into(),
+                            _ => "".into(),
+                        },
+                        on: *v == cur,
+                        ai: matches!((n, vfps), (Some(n), Some(f)) if n > f + 0.5),
+                    }
+                })
+                .collect()
         } else {
             let key = self.qkey(ctx);
             ui.set_menu_title(if key == "audio" { "CALIDAD DE AUDIO" } else { "CALIDAD DE VIDEO" }.into());
             let cur = self.qvalue(key).to_string();
-            let s = settings::get(&self.app);
-            let formats: &[(&str, &str, &str)] = match key {
-                "audio" => &[
-                    ("mp3", "MP3", "compatible con todo"),
-                    ("m4a", "M4A", "AAC, sin recodificar en YouTube"),
-                    ("opus", "Opus", "el audio original de YouTube"),
-                    ("wav", "WAV", "sin pérdida del archivo; no mejora la fuente"),
-                    ("flac", "FLAC", "sin pérdida del archivo; no mejora la fuente"),
-                ],
-                "video" => &[
-                    ("mp4", "MP4", "abre en todos lados"),
-                    ("mkv", "MKV", "cualquier códec, sin recodificar"),
-                    ("webm", "WebM", "prefiere VP9 + Opus"),
-                ],
-                _ => &[],
-            };
-            let fmt_cur = if key == "audio" { s.audio_format.clone() } else { s.container.clone() };
-            let extra: Vec<MenuItem> = formats
-                .iter()
-                .map(|(v, l, n)| MenuItem {
-                    value: format!("fmt:{v}").into(),
-                    label: format!("Formato {l}").into(),
-                    note: (*n).into(),
-                    on: *v == fmt_cur,
-                })
-                .chain(
-                    [
-                        ("light", "Red lenta", "2 por descarga, 8 en total"),
-                        ("balanced", "Equilibrado", "8 por descarga, 32 en total"),
-                        ("max", "Máximo", "16 por descarga, 64 en total"),
-                    ]
-                    .iter()
-                    .filter(|_| key != "live")
-                    .map(|(v, l, n)| MenuItem {
-                        value: format!("profile:{v}").into(),
-                        label: format!("Perfil {l}").into(),
-                        note: (*n).into(),
-                        on: s.profile == *v,
-                    }),
-                )
-                .chain(std::iter::once(match &s.cookies {
-                    Some(p) => MenuItem {
-                        value: "cookies:clear".into(),
-                        label: "Quitar cookies.txt".into(),
-                        note: p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default().into(),
-                        on: true,
-                    },
-                    None => MenuItem {
-                        value: "cookies:import".into(),
-                        label: "Importar cookies.txt…".into(),
-                        note: "sitios con sesión".into(),
-                        on: false,
-                    },
-                }))
-                .collect();
             Self::qlist(key)
                 .iter()
                 .map(|(v, label, _)| MenuItem {
                     value: (*v).into(),
                     label: (*label).into(),
                     note: match *v {
-                        "" => "la mejor disponible",
-                        "light" => "menor bitrate; tamaño según el sitio",
-                        _ => "",
+                        "" => match vh {
+                            Some(h) => format!("{h}p, la mejor del video"),
+                            None => "la mejor disponible".into(),
+                        },
+                        "light" => "menor bitrate; tamaño según el sitio".into(),
+                        _ => String::new(),
                     }
                     .into(),
                     on: *v == cur,
+                    ai: key == "video"
+                        && matches!((v.parse::<u32>().ok(), vh), (Some(want), Some(h)) if want > h),
                 })
-                .chain(extra)
                 .collect()
         };
         ui.set_menu_items(ModelRc::new(VecModel::from(items)));
@@ -739,52 +784,13 @@ impl Ctl {
     }
 
     fn menu_pick(&mut self, value: &str) {
-        if let Some(fmt) = value.strip_prefix("fmt:") {
-            let audio = self.prefs.mode == "audio";
-            let fmt = fmt.to_string();
-            settings::update(&self.app, |s| {
-                if audio { s.audio_format = fmt.clone() } else { s.container = fmt.clone() }
-            });
-            if fmt == "wav" || fmt == "flac" {
-                self.toast("Sin pérdida desde aquí: la calidad sigue siendo la del sitio", false);
-            }
-        } else if let Some(p) = value.strip_prefix("profile:") {
-            let p = p.to_string();
-            settings::update(&self.app, |s| s.profile = p.clone());
-        } else if value == "cookies:clear" {
-            settings::update(&self.app, |s| s.cookies = None);
-            self.toast("Cookies quitadas", false);
-        } else if value == "cookies:import" {
-            let app = self.app.clone();
-            async_runtime::spawn(async move {
-                let Some(f) = rfd::AsyncFileDialog::new()
-                    .set_title("Importar cookies.txt (formato Netscape)")
-                    .add_filter("cookies.txt", &["txt"])
-                    .pick_file()
-                    .await
-                else {
-                    return;
-                };
-                let ok = cookies_file_valid(f.path());
-                later(move |c| {
-                    if !ok {
-                        c.toast("Ese archivo no es un cookies.txt (Netscape)", true);
-                        return;
-                    }
-                    // Kept in Oval's folder: yt-dlp rewrites the jar it is given.
-                    let dest = dirs::config_dir().map(|d| d.join("Oval").join("cookies.txt"));
-                    match dest.map(|d| std::fs::copy(f.path(), &d).map(|_| d)) {
-                        Some(Ok(d)) => {
-                            settings::update(&c.app, |s| s.cookies = Some(d));
-                            c.toast("Cookies importadas", false);
-                        }
-                        _ => c.toast("No se pudieron copiar las cookies", true),
-                    }
-                });
-            });
-        } else if self.menu_ctx == "track" {
+        if self.menu_ctx == "track" {
             self.tracks.lang = value.into();
             self.render_tracks();
+        } else if self.menu_ctx.starts_with("fps") {
+            self.prefs.q_fps = value.into();
+            save_prefs(&self.prefs);
+            self.render_quality();
         } else {
             let key = self.qkey(&self.menu_ctx.clone());
             match key {
@@ -800,6 +806,322 @@ impl Ctl {
         }
     }
 
+    fn fps_custom(&mut self, text: &str) {
+        match text.trim().parse::<u32>() {
+            Ok(n) if (1..=480).contains(&n) => {
+                self.prefs.q_fps = n.to_string();
+                save_prefs(&self.prefs);
+                self.render_quality();
+                if let Some(ui) = self.ui() {
+                    ui.set_menu_open(false);
+                }
+            }
+            _ => self.toast("Escribe un número entre 1 y 480", true),
+        }
+    }
+
+    // ---------------------------------------------------------- AI
+
+    /// What the AI step should aim for, from the chosen quality and FPS.
+    fn enhance(&self) -> Option<crate::enhance::Enhance> {
+        if self.prefs.mode == "audio" {
+            return None;
+        }
+        let height = self.prefs.q_video.parse::<u32>().ok();
+        let fps = self.prefs.q_fps.parse::<u32>().ok();
+        (height.is_some() || fps.is_some()).then(|| crate::enhance::Enhance {
+            height,
+            fps,
+            anime: settings::get(&self.app).ai_anime,
+        })
+    }
+
+    /// The probed link needs AI for what was chosen (more pixels or frames
+    /// than it has). Lowering FPS is plain FFmpeg, no AI.
+    fn needs_ai(&self, ctx: &str) -> Option<String> {
+        let e = self.enhance()?;
+        let mut parts = Vec::new();
+        if ctx == "link" {
+            if let (Some(want), Some(h)) = (e.height, self.tracks.height) {
+                if want > h {
+                    parts.push((format!("{}", crate::enhance::label(&crate::enhance::Enhance { height: Some(want), ..Default::default() })), format!("{h}p")));
+                }
+            }
+            if let (Some(want), Some(f)) = (e.fps, self.tracks.fps) {
+                if want as f64 > f + 0.5 {
+                    parts.push((format!("{want} FPS"), format!("{} FPS", f.round())));
+                }
+            }
+        } else if e.height.is_some_and(|h| h >= 1440) || e.fps.is_some_and(|f| f > 60) {
+            parts.push((crate::enhance::label(&e), String::new()));
+        }
+        if parts.is_empty() {
+            return None;
+        }
+        let want = parts.iter().map(|p| p.0.clone()).collect::<Vec<_>>().join(" y ");
+        Some(if ctx == "link" {
+            let has = parts.iter().map(|p| p.1.clone()).collect::<Vec<_>>().join(" y ");
+            format!("Este video no tiene {want} (llega a {has}). Se descargará en la mejor calidad posible y la IA lo llevará a {want}. Puede tardar varios minutos.")
+        } else {
+            format!("Los videos que no lleguen a {want} se descargarán en su mejor calidad y la IA los llevará a {want}. Puede tardar bastante.")
+        })
+    }
+
+    /// Without AI only a lower frame rate can be honored (plain FFmpeg).
+    fn enhance_without_ai(&self) -> Option<crate::enhance::Enhance> {
+        self.enhance().map(|e| crate::enhance::Enhance { height: None, ..e }).filter(|e| e.fps.is_some())
+    }
+
+    fn open_sheet(&mut self, ctx: &str, title: &str, text: String, items: Vec<MenuItem>, foot: &str) {
+        let Some(ui) = self.ui() else { return };
+        self.sheet_ctx = ctx.into();
+        ui.set_menu_open(false);
+        ui.set_sheet_title(title.into());
+        ui.set_sheet_text(text.into());
+        ui.set_sheet_foot(foot.into());
+        ui.set_sheet_items(ModelRc::new(VecModel::from(items)));
+        ui.set_sheet_open(true);
+    }
+
+    fn close_sheet(&mut self) {
+        self.sheet_ctx.clear();
+        self.pending = None;
+        if let Some(ui) = self.ui() {
+            ui.set_sheet_open(false);
+        }
+    }
+
+    fn item(value: &str, label: &str, note: &str, primary: bool) -> MenuItem {
+        MenuItem { value: value.into(), label: label.into(), note: note.into(), on: primary, ai: false }
+    }
+
+    fn show_notice(&mut self, text: String) {
+        let installed = crate::enhance::ai_installed();
+        let go = if installed {
+            Self::item("ai:go", "Descargar con IA", "", true)
+        } else {
+            Self::item("ai:go", "Instalar mejoradores IA y descargar", "unos 190 MB, una sola vez", true)
+        };
+        self.open_sheet(
+            "notice",
+            "Mejora con IA",
+            text,
+            vec![go, Self::item("ai:plain", "Sólo la mejor calidad del video", "", false), Self::item("close", "Cancelar", "", false)],
+            "",
+        );
+    }
+
+    fn offer_ai(&mut self) {
+        self.prefs.ai_offered = true;
+        save_prefs(&self.prefs);
+        self.open_sheet(
+            "ai-offer",
+            "Mejoradores con IA",
+            AI_OFFER.into(),
+            vec![
+                Self::item("ai:install", "Instalar", "unos 190 MB", true),
+                Self::item("close", "Ahora no", "se puede instalar luego en Ajustes", false),
+            ],
+            "",
+        );
+    }
+
+    fn open_settings(&mut self) {
+        let s = settings::get(&self.app);
+        let next = |list: &[&str], cur: &str| -> String {
+            let i = list.iter().position(|v| *v == cur).unwrap_or(0);
+            list[(i + 1) % list.len()].to_string()
+        };
+        let profile = match s.profile.as_str() {
+            "light" => "Red lenta",
+            "max" => "Máximo",
+            _ => "Equilibrado",
+        };
+        let items = vec![
+            Self::item(&format!("container:{}", next(&["mp4", "mkv", "webm"], &s.container)), &format!("Video: {}", s.container.to_uppercase()), "", false),
+            Self::item(&format!("audio:{}", next(&["mp3", "m4a", "opus", "wav", "flac"], &s.audio_format)), &format!("Audio: {}", s.audio_format.to_uppercase()), "", false),
+            Self::item(&format!("profile:{}", next(&["light", "balanced", "max"], &s.profile)), &format!("Conexiones: {profile}"), "", false),
+            if crate::enhance::ai_installed() {
+                Self::item("ai:style", &format!("IA: estilo {}", if s.ai_anime { "Anime" } else { "Real" }), "Real para filmaciones, Anime para dibujos", false)
+            } else {
+                Self::item("ai:install", "Instalar mejoradores IA", "unos 190 MB · más resolución y FPS", false)
+            },
+            match &s.cookies {
+                Some(_) => Self::item("cookies:clear", "Quitar cookies.txt", "", false),
+                None => Self::item("cookies:import", "Importar cookies.txt", "para sitios con sesión", false),
+            },
+            Self::item("update:check", "Buscar actualizaciones", "", false),
+        ];
+        self.open_sheet("settings", "Oval X", format!("Versión {}", env!("CARGO_PKG_VERSION")), items, "Toca una opción para cambiarla");
+    }
+
+    fn sheet_pick(&mut self, value: &str) {
+        let ctx = self.sheet_ctx.clone();
+        match value {
+            "close" => {
+                if !self.sheet_ctx.is_empty() {
+                    self.close_sheet();
+                }
+            }
+            "ai:go" | "ai:plain" => {
+                let use_ai = value == "ai:go";
+                if let Some(text) = self.pending.take() {
+                    self.close_sheet();
+                    self.add_links_now(&text, use_ai);
+                } else if ctx == "notice" {
+                    self.close_sheet();
+                    self.download_selection_now(use_ai);
+                }
+            }
+            "ai:install" => {
+                self.close_sheet();
+                self.install_ai();
+            }
+            "ai:style" => {
+                settings::update(&self.app, |s| s.ai_anime = !s.ai_anime);
+                self.open_settings();
+            }
+            "update:check" => {
+                self.close_sheet();
+                self.check_update(true);
+            }
+            "cookies:clear" => {
+                settings::update(&self.app, |s| s.cookies = None);
+                self.toast("Cookies quitadas", false);
+                self.open_settings();
+            }
+            "cookies:import" => {
+                self.close_sheet();
+                self.import_cookies();
+            }
+            v => {
+                if let Some(x) = v.strip_prefix("container:") {
+                    let x = x.to_string();
+                    settings::update(&self.app, |s| s.container = x);
+                } else if let Some(x) = v.strip_prefix("audio:") {
+                    let x = x.to_string();
+                    settings::update(&self.app, |s| s.audio_format = x);
+                } else if let Some(x) = v.strip_prefix("profile:") {
+                    let x = x.to_string();
+                    settings::update(&self.app, |s| s.profile = x);
+                } else if let Some(url) = v.strip_prefix("update:page:") {
+                    open_url(url);
+                    self.close_sheet();
+                    return;
+                } else if let Some(x) = v.strip_prefix("update:install:") {
+                    let url = x.to_string();
+                    self.close_sheet();
+                    self.install_update(url);
+                    return;
+                }
+                if ctx == "settings" {
+                    self.open_settings();
+                }
+            }
+        }
+    }
+
+    /// On every launch (quiet when up to date) and from Settings (says so).
+    fn check_update(&mut self, manual: bool) {
+        async_runtime::spawn(async move {
+            let r = crate::update::latest().await;
+            later(move |c| match r {
+                Ok(rel) if crate::update::is_newer(&rel.tag_name, env!("CARGO_PKG_VERSION")) => {
+                    let v = rel.tag_name.trim_start_matches('v').to_string();
+                    let kind = crate::update::kind();
+                    let asset = crate::update::pick_asset(kind, &rel.assets).cloned();
+                    let text = format!("Oval X {v} está disponible (tenés {}). ¿Querés actualizar?", env!("CARGO_PKG_VERSION"));
+                    let (items, foot) = match (kind, asset) {
+                        (crate::update::Kind::Flatpak, _) => (
+                            vec![Self::item("close", "Entendido", "", true)],
+                            format!("Instalado con Flatpak: actualiza con «flatpak update {}» o desde tu tienda de apps.", crate::update::FLATPAK_ID),
+                        ),
+                        (_, Some(_)) => (
+                            vec![
+                                Self::item("update:install:go", "Actualizar ahora", "se reinicia al terminar", true),
+                                Self::item("close", "Ahora no", "", false),
+                            ],
+                            String::new(),
+                        ),
+                        (_, None) => (
+                            vec![
+                                Self::item(&format!("update:page:{}", rel.html_url), "Abrir la descarga", "", true),
+                                Self::item("close", "Ahora no", "", false),
+                            ],
+                            String::new(),
+                        ),
+                    };
+                    c.release = Some(rel);
+                    c.open_sheet("update", "Nueva versión", text, items, &foot);
+                }
+                Ok(_) if manual => c.toast("Estás en la última versión", false),
+                Err(e) if manual => c.toast(format!("No se pudo buscar actualizaciones: {e}"), true),
+                _ => {}
+            });
+        });
+    }
+
+    fn install_update(&mut self, _go: String) {
+        let Some(rel) = self.release.clone() else { return };
+        let Some(asset) = crate::update::pick_asset(crate::update::kind(), &rel.assets).cloned() else { return };
+        self.toast("Descargando la actualización…", false);
+        async_runtime::spawn(async move {
+            let r = crate::update::install(&rel, &asset).await;
+            later(move |c| match r {
+                Ok(exe) => {
+                    c.toast("Actualizado. Reiniciando…", false);
+                    let _ = std::process::Command::new(exe).env("OVAL_UPDATED", "1").spawn();
+                    let _ = slint::quit_event_loop();
+                }
+                Err(e) => c.toast(e, true),
+            });
+        });
+    }
+
+    fn install_ai(&mut self) {
+        if crate::enhance::ai_installed() {
+            self.toast("Los mejoradores IA ya están instalados", false);
+            return;
+        }
+        self.toast("Instalando mejoradores IA…", false);
+        let app = self.app.clone();
+        async_runtime::spawn(async move {
+            let r = crate::enhance::install_ai(&app).await;
+            later(move |c| match r {
+                Ok(()) => c.toast("Mejoradores IA instalados", false),
+                Err(e) => c.toast(e, true),
+            });
+        });
+    }
+
+    fn import_cookies(&mut self) {
+        async_runtime::spawn(async move {
+            let Some(f) = rfd::AsyncFileDialog::new()
+                .set_title("Importar cookies.txt (formato Netscape)")
+                .add_filter("cookies.txt", &["txt"])
+                .pick_file()
+                .await
+            else {
+                return;
+            };
+            let ok = cookies_file_valid(f.path());
+            later(move |c| {
+                if !ok {
+                    c.toast("Ese archivo no es un cookies.txt (Netscape)", true);
+                    return;
+                }
+                // Kept in Oval's folder: yt-dlp rewrites the jar it is given.
+                let dest = config_dir().map(|d| d.join("cookies.txt"));
+                match dest.map(|d| std::fs::copy(f.path(), &d).map(|_| d)) {
+                    Some(Ok(d)) => {
+                        settings::update(&c.app, |s| s.cookies = Some(d));
+                        c.toast("Cookies importadas", false);
+                    }
+                    _ => c.toast("No se pudieron copiar las cookies", true),
+                }
+            });
+        });
+    }
     // ---------------------------------------------------------- folder
 
     fn render_folder(&self) {
@@ -1041,6 +1363,15 @@ impl Ctl {
     }
 
     fn download_selection(&mut self) {
+        if let Some(msg) = self.needs_ai("channel") {
+            self.show_notice(msg);
+            return;
+        }
+        self.download_selection_now(crate::enhance::ai_installed());
+    }
+
+    fn download_selection_now(&mut self, use_ai: bool) {
+        let enhance = if use_ai { self.enhance() } else { self.enhance_without_ai() };
         let items: Vec<NewJob> = self
             .channel
             .entries
@@ -1050,6 +1381,7 @@ impl Ctl {
                 url: e.url.clone(),
                 title: Some(e.title.clone()),
                 thumbnail: e.thumbnail.clone(),
+                enhance: enhance.clone(),
                 ..NewJob::default()
             })
             .collect();
@@ -1204,6 +1536,17 @@ fn cookies_file_valid(p: &std::path::Path) -> bool {
         || text.lines().any(|l| !l.starts_with('#') && l.split('\t').count() == 7)
 }
 
+/// Opens a web page in the default browser.
+fn open_url(url: &str) {
+    if !url.starts_with("https://") {
+        return;
+    }
+    #[cfg(windows)]
+    let _ = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn();
+    #[cfg(not(windows))]
+    let _ = std::process::Command::new("xdg-open").arg(url).spawn();
+}
+
 fn clipboard_text() -> Option<String> {
     arboard::Clipboard::new().ok()?.get_text().ok()
 }
@@ -1238,11 +1581,12 @@ pub fn run(guard: crate::instance::Guard) -> Result<(), String> {
         .with_winit_window_attributes_hook(|a| {
             a.with_transparent(true)
                 .with_decorations(false)
-                .with_title("Oval")
+                .with_title("Oval X")
         })
         .select()
         .map_err(|e| e.to_string())?;
 
+    crate::update::cleanup();
     let app = crate::host();
     let ui = AppWindow::new().map_err(|e| e.to_string())?;
     let prefs = load_prefs();
@@ -1276,6 +1620,9 @@ pub fn run(guard: crate::instance::Guard) -> Result<(), String> {
             channel: Channel::default(),
             tracks: Tracks::default(),
             menu_ctx: String::new(),
+            sheet_ctx: String::new(),
+            release: None,
+            pending: None,
             last_clip: String::new(),
             toast: Timer::default(),
             track_timer: Timer::default(),
@@ -1301,6 +1648,11 @@ pub fn run(guard: crate::instance::Guard) -> Result<(), String> {
             }
         }
         c.suggest_from_clipboard();
+        // Offered once: the optional AI pack.
+        if !c.prefs.ai_offered && !crate::enhance::ai_installed() {
+            c.offer_ai();
+        }
+        c.check_update(false);
     });
 
     wire(&ui);
@@ -1506,6 +1858,9 @@ fn wire(ui: &AppWindow) {
     });
     ui.on_download_selection(|| with(|c| c.download_selection()));
     ui.on_open_menu(|ctx| with(move |c| c.open_menu(&ctx)));
+    ui.on_open_settings(|| with(|c| c.open_settings()));
+    ui.on_fps_custom(|t| with(move |c| c.fps_custom(&t)));
+    ui.on_sheet_pick(|v| with(move |c| c.sheet_pick(&v)));
     ui.on_menu_pick(|v| with(move |c| c.menu_pick(&v)));
 
     ui.on_job_toggle(|id| {

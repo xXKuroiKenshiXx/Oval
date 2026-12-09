@@ -16,6 +16,17 @@ pub struct Guard(pub TcpListener);
 
 pub fn acquire(_args: &[String]) -> Option<Guard> {
     let addr = SocketAddrV4::new(Ipv4Addr::LOCALHOST, PORT);
+    // Started by an update: the old Oval is still closing, so wait for the
+    // port instead of handing over to it.
+    if std::env::var_os("OVAL_UPDATED").is_some() {
+        for _ in 0..50 {
+            if let Ok(l) = TcpListener::bind(addr) {
+                register_link();
+                return Some(Guard(l));
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
     match TcpListener::bind(addr) {
         Ok(l) => {
             register_link();

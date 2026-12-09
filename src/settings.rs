@@ -19,6 +19,8 @@ pub struct Settings {
     pub cookies: Option<PathBuf>,
     /// Performance profile: "light", "balanced" (default) or "max".
     pub profile: String,
+    /// AI models for drawn content (Anime4K / anime Real-ESRGAN, rife-anime).
+    pub ai_anime: bool,
 }
 
 impl Default for Settings {
@@ -30,6 +32,7 @@ impl Default for Settings {
             audio_format: "mp3".into(),
             cookies: None,
             profile: "balanced".into(),
+            ai_anime: false,
         }
     }
 }

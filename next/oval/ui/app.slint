@@ -59,6 +59,7 @@ component Icon inherits Path {
 
 export global Icons {
     out property <string> min: "M6 12h12";
+    out property <string> gear: "M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.4 7.4 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.4 7.4 0 0 0 2.6-1.5l2.4 1 2-3.4z";
     out property <string> close: "M7 7l10 10M17 7l-10 10";
     out property <string> paste: "M9 4h6a2 2 0 0 1 0 4h-6a2 2 0 0 1 0-4z M8 6H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-1";
     out property <string> down: "M12 5v11M7 11.5l5 5 5-5M7 20h10";
@@ -127,6 +128,8 @@ export struct MenuItem {
     label: string,
     note: string,
     on: bool,
+    // The video does not have this: AI will reach it.
+    ai: bool,
 }
 
 export struct Section {
@@ -860,7 +863,7 @@ component Tile inherits Rectangle {
 export component AppWindow inherits Window {
     no-frame: true;
     background: transparent;
-    title: "Oval";
+    title: "Oval X";
     default-font-family: Theme.font;
     preferred-width: 700px;
     preferred-height: 700px;
@@ -939,6 +942,16 @@ export component AppWindow inherits Window {
     callback grid-scrolled(length, length);
     callback download-selection();
     callback open-menu(string);
+    callback open-settings();
+    callback fps-custom(string);
+    callback sheet-pick(string);
+    in property <string> q-fps: "FPS";
+    // The round popup: notices, the AI offer and the settings.
+    in-out property <bool> sheet-open;
+    in property <string> sheet-title;
+    in property <string> sheet-text;
+    in property <string> sheet-foot;
+    in property <[MenuItem]> sheet-items;
     callback menu-pick(string);
     callback job-toggle(int);
     callback job-cancel(int);
@@ -1037,9 +1050,10 @@ export component AppWindow inherits Window {
                 x: (parent.width - self.preferred-width) / 2;
                 width: self.preferred-width;
                 spacing: 26 * UI.u;
+                Dot { y: 4 * UI.u; glyph: Icons.gear; clicked => { root.open-settings(); } }
                 Dot { y: 4 * UI.u; glyph: Icons.min; clicked => { root.minimize(); } }
                 brand := Text {
-                    text: "oval";
+                    text: "oval x";
                     font-family: Theme.display;
                     font-size: 15 * UI.u;
                     font-weight: 600;
@@ -1133,6 +1147,7 @@ export component AppWindow inherits Window {
                         SegButton { label: "MP3"; on: mode == "audio"; clicked => { root.set-mode("audio"); } }
                     }
                     QChip { label: q-link; open: menu-open && menu-ctx == "link"; clicked => { root.open-menu("link"); } }
+                    if mode == "video": QChip { label: q-fps; open: menu-open && menu-ctx == "fps"; clicked => { root.open-menu("fps"); } }
                     if show-track: QChip { label: q-track; open: menu-open && menu-ctx == "track"; clicked => { root.open-menu("track"); } }
                 }
                 HorizontalLayout {
@@ -1346,6 +1361,7 @@ export component AppWindow inherits Window {
                         SegButton { label: "MP3"; on: mode == "audio"; clicked => { root.set-mode("audio"); } }
                     }
                     QChip { y: 4 * UI.u; label: q-channel; open: menu-open && menu-ctx == "channel"; clicked => { root.open-menu("channel"); } }
+                    if mode == "video": QChip { y: 4 * UI.u; label: q-fps; open: menu-open && menu-ctx == "fps-channel"; clicked => { root.open-menu("fps-channel"); } }
                     // .cta
                     Rectangle {
                         height: 40 * UI.u;
@@ -1583,6 +1599,93 @@ export component AppWindow inherits Window {
                 }
             }
 
+            // .sheet: a round popup for notices, the AI offer and settings
+            if sheet-open: Rectangle {
+                x: -stage.x - oval.x;
+                y: -stage.y - oval.y;
+                width: root.width;
+                height: root.height;
+                TouchArea { clicked => { root.sheet-pick("close"); } }
+            }
+            if sheet-open: Rectangle {
+                property <bool> in-anim;
+                init => { in-anim = true; }
+                opacity: in-anim ? 1 : 0;
+                animate opacity { duration: 260ms; easing: Ease.out; }
+                width: 500 * UI.u;
+                height: 500 * UI.u;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                border-radius: self.width / 2;
+                background: Theme.bg1.with-alpha(0.98);
+                border-width: 1px;
+                border-color: Theme.line2;
+                drop-shadow-blur: 50 * UI.u;
+                drop-shadow-offset-y: 18 * UI.u;
+                drop-shadow-color: Theme.shadow;
+                // Takes the keyboard when it appears, so Esc closes it even
+                // if a text field had the focus.
+                FocusScope {
+                    focus-on-click: false;
+                    init => { self.focus(); }
+                    key-pressed(e) => {
+                        if e.text == Key.Escape { root.menu-open = false; root.sheet-pick("close"); return accept; }
+                        reject
+                    }
+                }                TouchArea { }
+                VerticalLayout {
+                    x: 85 * UI.u;
+                    width: parent.width - 170 * UI.u;
+                    alignment: center;
+                    spacing: 7 * UI.u;
+                    Text {
+                        text: sheet-title;
+                        horizontal-alignment: center;
+                        font-family: Theme.display;
+                        font-size: 19 * UI.u;
+                        font-weight: 700;
+                        color: Theme.text;
+                    }
+                    if sheet-text != "": Text {
+                        text: sheet-text;
+                        wrap: word-wrap;
+                        horizontal-alignment: center;
+                        font-size: 12 * UI.u;
+                        color: Theme.text2;
+                    }
+                    Rectangle { height: 4 * UI.u; }
+                    for it in sheet-items: Rectangle {
+                        height: (it.note != "" ? 40 : 31) * UI.u;
+                        border-radius: 17 * UI.u;
+                        background: it.on ? (sa.has-hover ? Theme.mint.brighter(0.1) : Theme.mint) : (sa.has-hover ? Theme.surface3 : Theme.surface2);
+                        VerticalLayout {
+                            alignment: center;
+                            Text {
+                                text: it.label;
+                                horizontal-alignment: center;
+                                font-size: 12.5 * UI.u;
+                                font-weight: 700;
+                                color: it.on ? #0b1512 : Theme.text;
+                            }
+                            if it.note != "": Text {
+                                text: it.note;
+                                horizontal-alignment: center;
+                                font-size: 10 * UI.u;
+                                color: it.on ? #0b1512b0 : Theme.text3;
+                            }
+                        }
+                        sa := Hover { clicked => { root.sheet-pick(it.value); } }
+                    }
+                    if sheet-foot != "": Text {
+                        text: sheet-foot;
+                        wrap: word-wrap;
+                        horizontal-alignment: center;
+                        font-size: 10.5 * UI.u;
+                        color: Theme.text3;
+                    }
+                }
+            }
+
             // .menu (quality / audio track)
             if menu-open: Rectangle {
                 // click outside closes
@@ -1613,7 +1716,16 @@ export component AppWindow inherits Window {
                 init => { in-anim = true; }
                 opacity: in-anim ? 1 : 0;
                 animate opacity { duration: 280ms; easing: Ease.out; }
-                TouchArea { }
+                // Takes the keyboard when it appears, so Esc closes it even
+                // if a text field had the focus.
+                FocusScope {
+                    focus-on-click: false;
+                    init => { self.focus(); }
+                    key-pressed(e) => {
+                        if e.text == Key.Escape { root.menu-open = false; root.sheet-pick("close"); return accept; }
+                        reject
+                    }
+                }                TouchArea { }
                 Flickable { width: parent.width; height: parent.height; viewport-height: ml.preferred-height; viewport-width: self.width;
                 ml := VerticalLayout {
                     width: parent.width;
@@ -1647,7 +1759,14 @@ export component AppWindow inherits Window {
                                         font-weight: 600;
                                         color: m.on || mi.has-hover ? Theme.text : Theme.text2;
                                     }
-                                    if m.note != "" && m.value != "light": Text {
+                                    if m.ai: Rectangle {
+                                        width: 22 * UI.u;
+                                        height: 15 * UI.u;
+                                        y: (parent.height - self.height) / 2;
+                                        border-radius: self.height / 2;
+                                        background: Theme.mint.with-alpha(0.18);
+                                        Text { text: "IA"; font-size: 9 * UI.u; font-weight: 800; color: Theme.mint; }
+                                    }                                    if m.note != "" && m.value != "light": Text {
                                         vertical-alignment: center;
                                         text: m.note;
                                         font-size: 10.5 * UI.u;
@@ -1671,6 +1790,27 @@ export component AppWindow inherits Window {
                             }
                         }
                         mi := Hover { clicked => { root.menu-pick(m.value); } }
+                    }
+                    if root.menu-ctx == "fps" || root.menu-ctx == "fps-channel": Rectangle {
+                        height: 34 * UI.u;
+                        border-radius: 16 * UI.u;
+                        background: Theme.surface2;
+                        fi := TextInput {
+                            x: 14 * UI.u;
+                            width: parent.width - 28 * UI.u;
+                            vertical-alignment: center;
+                            font-size: 12.5 * UI.u;
+                            color: Theme.text;
+                            input-type: number;
+                            accepted => { root.fps-custom(self.text); self.text = ""; }
+                        }
+                        if fi.text == "": Text {
+                            x: 14 * UI.u;
+                            vertical-alignment: center;
+                            text: "Personalizado: escribe los FPS y Enter";
+                            font-size: 11.5 * UI.u;
+                            color: Theme.text3;
+                        }
                     }
                 }
                 }
@@ -1698,12 +1838,12 @@ export component AppWindow inherits Window {
     }
 
     // keyboard: Esc closes the menu; Ctrl+V focuses the active field
-    FocusScope {
+    keys := FocusScope {
         x: 0;
         width: 0;
         height: 0;
         key-pressed(e) => {
-            if e.text == Key.Escape { root.menu-open = false; root.escape(); return accept; }
+            if e.text == Key.Escape { root.menu-open = false; root.sheet-pick("close"); root.escape(); return accept; }
             if e.modifiers.control && (e.text == "v" || e.text == "V") { root.focus-tab-input(); return reject; }
             reject
         }

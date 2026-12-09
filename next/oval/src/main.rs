@@ -37,6 +37,7 @@ mod instance;
 mod logic;
 mod selftest;
 mod thumbs;
+mod update;
 mod window;
 
 slint::include_modules!();

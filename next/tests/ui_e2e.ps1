@@ -6,7 +6,7 @@
 param(
   [Parameter(Mandatory)] [string] $Exe,
   [Parameter(Mandatory)] [string] $Out,
-  [string[]] $Steps = @('tabs', 'link', 'menu', 'channel', 'resize', 'clickthrough')
+  [string[]] $Steps = @('tabs', 'link', 'menu', 'fps', 'settings', 'channel', 'resize', 'clickthrough')
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -44,6 +44,11 @@ New-Item -ItemType Directory -Force $cfg, $dl | Out-Null
 $env:OVAL_CONFIG_DIR = $cfg
 $env:OVAL_CONFIG_DIR = $cfg
 
+if ($Steps -contains 'notice') {
+  # 1080p preselected: the 240p test video then needs AI.
+  [IO.File]::WriteAllText((Join-Path $cfg 'ui.json'), '{"q_video":"1080","ai_offered":true}')
+}
+
 $X0 = 300; $Y0 = 120
 $results = [ordered]@{}
 function Note($k, $v) { $results[$k] = $v; Write-Host "$k = $v" }
@@ -51,7 +56,7 @@ function Note($k, $v) { $results[$k] = $v; Write-Host "$k = $v" }
 $sw = [Diagnostics.Stopwatch]::StartNew()
 $proc = Start-Process $Exe -PassThru
 $h = [IntPtr]::Zero
-while ($h -eq [IntPtr]::Zero -and $sw.ElapsedMilliseconds -lt 20000) { Start-Sleep -m 20; $h = [E2E]::Find($proc.Id, 'Oval') }
+while ($h -eq [IntPtr]::Zero -and $sw.ElapsedMilliseconds -lt 20000) { Start-Sleep -m 20; $h = [E2E]::Find($proc.Id, 'Oval X') }
 Note 'window_ms' $sw.ElapsedMilliseconds
 if ($h -eq [IntPtr]::Zero) { throw 'Oval window not found' }
 Start-Sleep -m 900
@@ -98,6 +103,27 @@ if ($Steps -contains 'link') {
 if ($Steps -contains 'menu') {
   Click 388 220 500; Shot '07-quality-menu' | Out-Null
   Keys '{ESC}' 400; Shot '08-menu-closed' | Out-Null
+}
+
+if ($Steps -contains 'fps') {
+  Shot '07b-header' 700 140 | Out-Null
+  Click 300 164; Type-Url 'https://www.youtube.com/watch?v=jNQXAC9IVRw'; Start-Sleep 6
+  Click 446 220 900; Shot '07d-fps-menu' | Out-Null; Keys '{ESC}' 600; Shot '07d2-after-esc' | Out-Null
+  Click 384 220 700; Shot '07c-quality-ia' | Out-Null; Keys '{ESC}' 300
+  Keys '^a' 100; Keys '{DEL}' 300
+}
+
+if ($Steps -contains 'notice') {
+  Click 300 164; Type-Url 'https://www.youtube.com/watch?v=jNQXAC9IVRw'; Start-Sleep 6
+  Keys '{ENTER}' 1500; Shot '07f-ai-notice' | Out-Null
+  Keys '{ESC}' 600; Shot '07g-notice-closed' | Out-Null
+  Keys '^a' 100; Keys '{DEL}' 300
+}
+
+if ($Steps -contains 'settings') {
+  $gx = [Environment]::GetEnvironmentVariable('OVAL_GEAR_X'); if (-not $gx) { $gx = 232 }
+  Click ([double]$gx) 51 700; Shot '07e-settings' | Out-Null
+  Keys '{ESC}' 200; Click 20 600 400
 }
 
 if ($Steps -contains 'channel') {

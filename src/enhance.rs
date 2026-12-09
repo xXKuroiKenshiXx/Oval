@@ -78,6 +78,12 @@ pub fn parse_banner(text: &str) -> Option<(u32, u32, f64)> {
 #[cfg(desktop)]
 pub use run::{ai_installed, install_ai, run};
 
+/// Stub for builds without the desktop engine.
+#[cfg(not(desktop))]
+pub fn ai_installed() -> bool {
+    false
+}
+
 #[cfg(desktop)]
 mod run {
     use super::*;
@@ -121,9 +127,6 @@ mod run {
         e: &Enhance,
         stage: impl Fn(String),
     ) -> Result<PathBuf, String> {
-        if !ai_installed() {
-            install_ai(app).await?;
-        }
         let tools = crate::tools::ensure(app).await?;
         let ffmpeg = tools.ffmpeg();
         let banner = Command::new(&ffmpeg)
@@ -134,6 +137,14 @@ mod run {
             .map_err(|e| e.to_string())?;
         let (_, h, fps) = parse_banner(&String::from_utf8_lossy(&banner.stderr))
             .ok_or("No se pudo leer el video descargado")?;
+        // Without the optional AI pack (never installed behind the user's
+        // back) only a lower frame rate can be honored.
+        let reachable = if ai_installed() {
+            e.clone()
+        } else {
+            Enhance { height: None, fps: e.fps.filter(|&f| (f as f64) < fps), anime: e.anime }
+        };
+        let e = &reachable;
         let steps = plan(h, fps, e);
         if steps.is_empty() {
             return Ok(path.to_path_buf());

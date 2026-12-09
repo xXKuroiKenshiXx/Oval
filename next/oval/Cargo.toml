@@ -1,6 +1,6 @@
 [package]
 name = "oval-next"
-version = "0.6.0"
+version = "1.0.0"
 description = "Oval: minimal oval video downloader (native Rust UI)"
 authors = ["xXKuroiKenshiXx"]
 license = "MIT"
