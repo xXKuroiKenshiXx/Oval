@@ -15,6 +15,7 @@ pub fn run(args: &[String]) -> i32 {
     let mut parallel: Option<u32> = None;
     let mut cancel_after: Option<f64> = None;
     let mut folder: Option<String> = None;
+    let mut enhance = crate::enhance::Enhance::default();
     let mut urls = Vec::new();
     let mut it = args.iter();
     while let Some(a) = it.next() {
@@ -24,6 +25,9 @@ pub fn run(args: &[String]) -> i32 {
             "--parallel" => parallel = it.next().and_then(|v| v.parse().ok()),
             "--cancel-after" => cancel_after = it.next().and_then(|v| v.parse().ok()),
             "--folder" => folder = it.next().cloned(),
+            "--upscale" => enhance.height = it.next().and_then(|v| v.parse().ok()),
+            "--fps" => enhance.fps = it.next().and_then(|v| v.parse().ok()),
+            "--anime" => enhance.anime = true,
             u => urls.push(u.to_string()),
         }
     }
@@ -57,6 +61,7 @@ pub fn run(args: &[String]) -> i32 {
             url: u.clone(),
             // Absolute folder, so tests never write into the user's downloads.
             dir: folder.as_ref().map(std::path::PathBuf::from),
+            enhance: (enhance.height.is_some() || enhance.fps.is_some()).then(|| enhance.clone()),
             ..NewJob::default()
         })
         .collect();
@@ -71,7 +76,7 @@ pub fn run(args: &[String]) -> i32 {
         let list: Vec<_> = queue.list().into_iter().filter(|j| ids.contains(&j.id)).collect();
         let line = list
             .iter()
-            .map(|j| format!("#{} {:?} {:.0}% {:.1}MB/s", j.id, j.status, j.progress * 100.0, j.speed / 1e6))
+            .map(|j| format!("#{} {:?} {:.0}% {:.1}MB/s {}", j.id, j.status, j.progress * 100.0, j.speed / 1e6, j.stage.clone().unwrap_or_default()))
             .collect::<Vec<_>>()
             .join(" | ");
         if line != last {

@@ -293,6 +293,7 @@ fn download(app: &AppHandle, body: &Value) -> Answer {
         } else {
             None
         },
+        enhance: None,
     };
     let quality = str_field(body, "quality");
     // Record a live stream from now on, like the app's Directo tab.

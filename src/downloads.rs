@@ -73,6 +73,10 @@ pub struct Job {
     pub section: Option<Section>,
     /// Cut the clip on the exact frame (re-encodes around the cuts).
     pub precise: bool,
+    /// Resolution / frame rate to reach with AI after downloading.
+    pub enhance: Option<crate::enhance::Enhance>,
+    /// What the post-processing step is doing ("IA: generando cuadros…").
+    pub stage: Option<String>,
     #[serde(skip)]
     dir: PathBuf,
     /// Set by "stop" on a live recording: finish and keep the file.
@@ -113,6 +117,9 @@ pub struct NewJob {
     /// Absolute folder chosen outside the app (browser extension).
     #[serde(skip)]
     pub dir: Option<PathBuf>,
+    /// AI enhancement requested in the app.
+    #[serde(skip)]
+    pub enhance: Option<crate::enhance::Enhance>,
 }
 
 /// Start and end of a clip, in seconds.
@@ -249,6 +256,8 @@ impl Queue {
                     elapsed: 0.0,
                     section,
                     precise: item.precise && section.is_some(),
+                    enhance: item.enhance.filter(|_| mode == Mode::Video && !live),
+                    stage: None,
                     dir: item.dir.unwrap_or_else(|| dir.clone()),
                     stopping: false,
                     raw: None,
@@ -694,14 +703,49 @@ async fn run_job(app: &AppHandle, id: u64, run: u64) -> Result<(), String> {
     } else {
         None
     };
+    // AI enhancement: the download is complete; reach the asked resolution
+    // or frame rate. On failure the original file stays and says why.
+    let mut ai_error: Option<String> = None;
+    #[cfg(desktop)]
+    let settled = {
+        let enhance = q
+            .jobs
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|j| j.id == id && j.run == run)
+            .and_then(|j| j.enhance.clone());
+        match (settled, enhance) {
+            (Some(p), Some(e)) => {
+                q.update_run(app, id, run, |j| {
+                    j.status = Status::Processing;
+                    j.pid = None;
+                    j.stage = Some("Preparando IA…".into());
+                });
+                let stage = |s: String| q.update_run(app, id, run, |j| j.stage = Some(s));
+                match crate::enhance::run(app, &p, &e, stage).await {
+                    Ok(np) => Some(np),
+                    Err(err) => {
+                        ai_error = Some(format!("{err}. El video original quedó guardado."));
+                        Some(p)
+                    }
+                }
+            }
+            (s, _) => s,
+        }
+    };
     q.update_run(app, id, run, |j| {
         j.pid = None;
         j.speed = 0.0;
         j.eta = None;
+        j.stage = None;
         if let Some(p) = settled {
             j.path = Some(p.display().to_string());
         }
-        if success {
+        if let Some(e) = ai_error {
+            j.status = Status::Error;
+            j.error = Some(e);
+        } else if success {
             j.status = Status::Done;
             j.progress = 1.0;
             if j.total > 0.0 {

@@ -307,6 +307,56 @@ async fn install(
     .map_err(|e| e.to_string())?
 }
 
+/// Downloads a release with a hash pinned in the code (for projects that
+/// publish none) and installs it next to `exe`: a zip is extracted, anything
+/// else is saved as `exe` itself (an AppImage). Nothing is written on mismatch.
+pub async fn install_pinned(app: &AppHandle, url: &str, sha256: &str, exe: &Path, label: &str) -> Result<(), String> {
+    use sha2::{Digest, Sha256};
+    let resp = client()
+        .get(url)
+        .send()
+        .await
+        .and_then(|r| r.error_for_status())
+        .map_err(|e| format!("No se pudo descargar: {e}"))?;
+    let total = resp.content_length().unwrap_or(0) as f64;
+    let mut bytes = Vec::with_capacity(total as usize);
+    let mut stream = resp.bytes_stream();
+    let mut last = 0.0;
+    while let Some(chunk) = stream.next().await {
+        bytes.extend_from_slice(&chunk.map_err(|e| e.to_string())?);
+        if total > 0.0 && bytes.len() as f64 / total - last > 0.01 {
+            last = bytes.len() as f64 / total;
+            emit(app, false, label, Some(last));
+        }
+    }
+    let got: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
+    if got != sha256 {
+        return Err("La descarga no coincide con la versión probada; no se instaló".into());
+    }
+    let dir = exe.parent().ok_or("Ruta inválida")?.to_path_buf();
+    let exe = exe.to_path_buf();
+    let zip = url.ends_with(".zip");
+    let result = tokio::task::spawn_blocking(move || -> Result<(), String> {
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        if zip {
+            let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| e.to_string())?;
+            archive.extract(&dir).map_err(|e| e.to_string())
+        } else {
+            std::fs::write(&exe, &bytes).map_err(|e| e.to_string())?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?;
+            }
+            Ok(())
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    emit(app, true, "Listo", None);
+    result
+}
+
 /// Where each project publishes the SHA-256 of a release asset.
 fn checksum_url(url: &str) -> Option<String> {
     let (base, name) = url.rsplit_once('/')?;

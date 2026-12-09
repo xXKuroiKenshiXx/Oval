@@ -12,6 +12,8 @@ mod channel;
 mod compression;
 #[path = "../../../src/downloads.rs"]
 mod downloads;
+#[path = "../../../src/enhance.rs"]
+mod enhance;
 #[path = "../../../src/engine.rs"]
 mod engine;
 #[path = "../../../src/extras.rs"]

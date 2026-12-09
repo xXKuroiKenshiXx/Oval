@@ -26,6 +26,16 @@ struct Format {
     format_note: Option<String>,
     vcodec: Option<String>,
     acodec: Option<String>,
+    height: Option<u32>,
+    fps: Option<f64>,
+}
+
+/// What a video offers at most, so the app can say which choices need AI.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct Info {
+    pub tracks: Vec<AudioTrack>,
+    pub height: Option<u32>,
+    pub fps: Option<f64>,
 }
 
 /// The distinct audio languages of `url`; empty when there is only one.
@@ -37,6 +47,27 @@ pub async fn list(app: &tauri::AppHandle, url: &str) -> Result<Vec<AudioTrack>, 
     args.extend(crate::downloads::youtube_args(url));
     let probe: Probe = crate::extras::dump_json(app, args, url).await?;
     Ok(tracks(&probe.formats))
+}
+
+/// Audio tracks plus the tallest and smoothest video stream of `url`.
+#[cfg(desktop)]
+pub async fn inspect(app: &tauri::AppHandle, url: &str) -> Result<Info, String> {
+    let mut args: Vec<String> = ["--no-playlist", "--skip-download"]
+        .map(String::from)
+        .to_vec();
+    args.extend(crate::downloads::youtube_args(url));
+    let probe: Probe = crate::extras::dump_json(app, args, url).await?;
+    Ok(info(&probe.formats))
+}
+
+#[cfg_attr(not(desktop), allow(dead_code))]
+fn info(formats: &[Format]) -> Info {
+    let video = formats.iter().filter(|f| f.vcodec.as_deref() != Some("none"));
+    Info {
+        tracks: tracks(formats),
+        height: video.clone().filter_map(|f| f.height).max(),
+        fps: video.filter_map(|f| f.fps).fold(None, |m: Option<f64>, x| Some(m.map_or(x, |m| m.max(x)))),
+    }
 }
 
 #[cfg_attr(not(desktop), allow(dead_code))]
@@ -124,7 +155,25 @@ mod tests {
             format_note: Some(note.into()),
             vcodec: Some("none".into()),
             acodec: Some("mp4a.40.2".into()),
+            height: None,
+            fps: None,
         }
+    }
+
+    #[test]
+    fn info_reports_the_best_video_stream() {
+        let v = |h: u32, fps: f64| Format {
+            vcodec: Some("vp9".into()),
+            height: Some(h),
+            fps: Some(fps),
+            ..audio("en", "")
+        };
+        // An audio-only stream with a bogus height must not count.
+        let mut a = audio("en", "medium");
+        a.height = Some(4320);
+        let i = info(&[v(720, 30.0), v(1080, 60.0), a]);
+        assert_eq!((i.height, i.fps), (Some(1080), Some(60.0)));
+        assert_eq!(info(&[]).height, None);
     }
 
     #[test]

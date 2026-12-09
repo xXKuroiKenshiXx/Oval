@@ -7,6 +7,7 @@ mod channel;
 #[cfg(desktop)]
 mod compression;
 mod downloads;
+mod enhance;
 mod engine;
 #[cfg(desktop)]
 mod extras;
