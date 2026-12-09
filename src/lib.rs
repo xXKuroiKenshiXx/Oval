@@ -8,6 +8,10 @@ mod channel;
 mod compression;
 mod downloads;
 mod enhance;
+#[cfg(desktop)]
+mod sniff;
+#[cfg(desktop)]
+mod social;
 mod engine;
 #[cfg(desktop)]
 mod extras;

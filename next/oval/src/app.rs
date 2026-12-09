@@ -223,7 +223,7 @@ fn config_dir() -> Option<PathBuf> {
 }
 
 const Q_VIDEO: &[(&str, &str, &str)] = &[
-    ("", "Máxima", "Máx"),
+    ("", "Original", "Original"),
     ("2160", "4K", "4K"),
     ("1440", "1440p", "1440p"),
     ("1080", "1080p", "1080p"),
@@ -568,6 +568,7 @@ impl Ctl {
                 if done_now {
                     self.refresh_disk_soon();
                     self.save_history();
+                    self.sound(crate::sound::Sound::Done);
                 }
             }
             "job-removed" => {
@@ -822,16 +823,7 @@ impl Ctl {
                 }
                 info.estimate(h, self.prefs.saver).map(|b| format!("≈ {}", crate::tracks::human_size(b))).unwrap_or_default()
             };
-            let saver = self.prefs.saver;
-            let bitrate: Vec<MenuItem> = if key == "video" {
-                vec![
-                    MenuItem { value: "br:best".into(), label: "Calidad máxima".into(), note: "más bitrate".into(), on: !saver, ai: false },
-                    MenuItem { value: "br:saver".into(), label: "Ahorro de datos".into(), note: "menos bitrate, pesa menos".into(), on: saver, ai: false },
-                ]
-            } else {
-                Vec::new()
-            };
-            bitrate.into_iter().chain(Self::qlist(key)
+            Self::qlist(key)
                 .iter()
                 .map(|(v, label, _)| MenuItem {
                     value: (*v).into(),
@@ -848,15 +840,18 @@ impl Ctl {
                     on: *v == cur,
                     ai: key == "video"
                         && matches!((v.parse::<u32>().ok(), vh), (Some(want), Some(h)) if want > h),
-                }))
+                })
                 .collect()
         };
         ui.set_menu_items(ModelRc::new(VecModel::from(items)));
+        ui.set_show_bitrate(self.prefs.mode == "video" && matches!(ctx, "link" | "channel"));
+        ui.set_saver(self.prefs.saver);
         ui.set_menu_ctx(ctx.into());
         ui.set_menu_open(true);
     }
 
     fn menu_pick(&mut self, value: &str) {
+        self.sound(crate::sound::Sound::Tick);
         if self.menu_ctx == "format" {
             let v = value.to_string();
             if self.prefs.mode == "audio" {
@@ -977,6 +972,7 @@ impl Ctl {
         let Some(ui) = self.ui() else { return };
         self.sheet_ctx = ctx.into();
         ui.set_menu_open(false);
+        ui.set_sheet_art(matches!(ctx, "notice" | "ai-offer"));
         ui.set_sheet_title(title.into());
         ui.set_sheet_text(text.into());
         ui.set_sheet_foot(foot.into());
@@ -1028,6 +1024,51 @@ impl Ctl {
         );
     }
 
+    fn offer_reader(&mut self) {
+        self.open_sheet(
+            "reader",
+            "Perfiles de Instagram y X",
+            "Para listar sus videos Oval usa gallery-dl, un lector libre y gratuito, con tu propia sesión (cookies.txt en Videos con cuenta). Se instala una sola vez.".into(),
+            vec![
+                Self::item("reader:install", "Instalar lector", "unos 25 MB", true),
+                Self::item("close", "Ahora no", "", false),
+            ],
+            "",
+        );
+    }
+
+    fn install_reader(&mut self) {
+        self.toast("Instalando el lector de perfiles…", false);
+        let app = self.app.clone();
+        async_runtime::spawn(async move {
+            let r = crate::social::install(&app).await;
+            later(move |c| match r {
+                Ok(()) => c.load_channel(),
+                Err(e) => c.toast(e, true),
+            });
+        });
+    }
+
+    fn sound(&self, s: crate::sound::Sound) {
+        if settings::get(&self.app).sounds {
+            crate::sound::play(s);
+        }
+    }
+
+    /// Directo takes the color of the platform in the link.
+    fn live_theme(&self, text: &str) {
+        let Some(ui) = self.ui() else { return };
+        match logic::platform(text) {
+            Some(p) => {
+                let [_, r, g, b] = p.rgb.to_be_bytes();
+                ui.set_live_color(slint::Color::from_rgb_u8(r, g, b));
+                ui.set_live_icon(p.icon.into());
+                ui.set_live_name(p.name.into());
+            }
+            None => ui.set_live_name("".into()),
+        }
+    }
+
     fn open_settings(&mut self) {
         let s = settings::get(&self.app);
         let next = |list: &[&str], cur: &str| -> String {
@@ -1055,9 +1096,10 @@ impl Ctl {
                 Some(_) => Self::item("cookies:clear", "Videos con cuenta: activado", "toca para quitar las cookies", false),
                 None => Self::item("cookies:import", "Videos con cuenta", "privados o con edad: importa cookies.txt", false),
             },
+            Self::item("sound:toggle", if s.sounds { "Sonidos: activados" } else { "Sonidos: apagados" }, "", false),
             Self::item("update:check", "Buscar actualizaciones", "", false),
         ];
-        let icons: Vec<SharedString> = ["baby", "bolt", "sparkle", "cookie", "refresh"].iter().map(|k| icon_path(k).into()).collect();
+        let icons: Vec<SharedString> = ["baby", "bolt", "sparkle", "cookie", "speaker", "refresh"].iter().map(|k| icon_path(k).into()).collect();
         self.open_sheet("settings", "Oval", format!("Edición X · versión {}", env!("CARGO_PKG_VERSION")), items, "Toca una opción para cambiarla");
         if let Some(ui) = self.ui() {
             ui.set_sheet_icons(ModelRc::new(VecModel::from(icons)));
@@ -1066,7 +1108,19 @@ impl Ctl {
 
     fn sheet_pick(&mut self, value: &str) {
         let ctx = self.sheet_ctx.clone();
+        if value != "close" {
+            self.sound(crate::sound::Sound::Tick);
+        }
         match value {
+            "sound:toggle" => {
+                settings::update(&self.app, |s| s.sounds = !s.sounds);
+                self.sound(crate::sound::Sound::Done);
+                self.open_settings();
+            }
+            "reader:install" => {
+                self.close_sheet();
+                self.install_reader();
+            }
             "close" => {
                 if !self.sheet_ctx.is_empty() {
                     self.close_sheet();
@@ -1332,6 +1386,7 @@ impl Ctl {
                         }
                     }
                     Err(e) if e == "cancelled" => {}
+                    Err(e) if e == crate::social::NEEDS_READER => c.offer_reader(),
                     Err(e) => {
                         let msg = channel_error_hint(&url, &e);
                         c.toast(msg, true);
@@ -1483,11 +1538,13 @@ impl Ctl {
             _ => self.channel.entries[i].off = off,
         }
         self.channel.last = Some(i);
+        self.sound(crate::sound::Sound::Tick);
         self.render_grid();
         self.render_count();
     }
 
     fn select(&mut self, on: bool) {
+        self.sound(crate::sound::Sound::Tick);
         for i in self.channel.shown.clone() {
             let e = &mut self.channel.entries[i];
             if on {
@@ -1694,6 +1751,7 @@ fn icon_path(name: &str) -> &'static str {
         "bolt" => "M13 3L5.5 13.5h5.5l-1 7.5 7.5-10.5h-5.5z",
         "sparkle" => "M12 3.5l1.9 5.6 5.6 1.9-5.6 1.9-1.9 5.6-1.9-5.6-5.6-1.9 5.6-1.9z M19 16v4M17 18h4",
         "cookie" => "M12 3a9 9 0 1 0 9 9 3 3 0 0 1-3-3 3 3 0 0 1-3-3 3 3 0 0 1-3-3z M9 11h.1M14 15h.1M9 16h.1",
+        "speaker" => "M4 9.5h3.5L12 6v12l-4.5-3.5H4z M15.5 9a4 4 0 0 1 0 6 M18 6.5a7.5 7.5 0 0 1 0 11",
         "refresh" => "M19.5 12a7.5 7.5 0 1 1-2.2-5.3 M19.5 4.5v4.5h-4.5",
         _ => "",
     }
@@ -1717,7 +1775,7 @@ fn no_videos_hint(url: &str) -> String {
 }
 
 fn channel_error_hint(url: &str, e: &str) -> String {
-    if logic::instagram_profile(url).is_some() {
+    if logic::instagram_profile(url).is_some() && crate::social::profile(url).is_none() {
         let low = e.to_lowercase();
         if low.contains("unable to extract") {
             return "El lector de perfiles de Instagram de yt-dlp está roto ahora mismo. Pega enlaces de publicaciones en Enlace (con cookies.txt si piden sesión).".into();
@@ -1983,6 +2041,7 @@ fn wire(ui: &AppWindow) {
         }
     });
     ui.on_link_edited(|t| with(move |c| c.probe_tracks(&t)));
+    ui.on_live_edited(|t| with(move |c| c.live_theme(&t)));
     ui.on_channel_edited(|_| with(|c| c.sync_channel_tools()));
     ui.on_pick_section({
         let w = w.clone();

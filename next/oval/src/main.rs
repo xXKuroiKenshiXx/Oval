@@ -14,6 +14,10 @@ mod compression;
 mod downloads;
 #[path = "../../../src/enhance.rs"]
 mod enhance;
+#[path = "../../../src/sniff.rs"]
+mod sniff;
+#[path = "../../../src/social.rs"]
+mod social;
 #[path = "../../../src/engine.rs"]
 mod engine;
 #[path = "../../../src/extras.rs"]
@@ -36,6 +40,7 @@ mod app;
 mod instance;
 mod logic;
 mod selftest;
+mod sound;
 mod thumbs;
 mod update;
 mod window;

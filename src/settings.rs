@@ -25,6 +25,8 @@ pub struct Settings {
     pub ai_upscaler: String,
     /// oval (the floating ellipse) or window (a regular square window).
     pub window_style: String,
+    /// Interface sounds (finished download, selection).
+    pub sounds: bool,
 }
 
 impl Default for Settings {
@@ -39,6 +41,7 @@ impl Default for Settings {
             ai_anime: false,
             ai_upscaler: "anime4k".into(),
             window_style: "oval".into(),
+            sounds: true,
         }
     }
 }

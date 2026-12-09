@@ -300,28 +300,27 @@ component Go inherits Rectangle {
     in property <string> icon;
     in property <bool> rec;
     in property <bool> busy;
+    in property <color> accent: Theme.red;
+    in property <color> accent-ink: #fff;
     callback clicked;
     width: 44 * UI.u;
     height: self.width;
     border-radius: self.width / 2;
-    background: rec ? Theme.red : Theme.mint;
-    drop-shadow-blur: (ta.has-hover ? 24 : 18) * UI.u;
-    drop-shadow-offset-y: (ta.has-hover ? 8 : 6) * UI.u;
-    drop-shadow-color: rec ? #ff5d6c80 : #3ddc9773;
+    background: rec ? accent : Theme.mint;
     transform-scale: ta.pressed ? 0.94 : (ta.has-hover ? 1.06 : 1);
     animate transform-scale { duration: 250ms; easing: Ease.out; }
     if rec: Rectangle {
         width: 14 * UI.u;
         height: self.width;
         border-radius: self.width / 2;
-        background: #fff;
+        background: accent-ink;
     }
     if !rec: Icon {
         size: 20 * UI.u;
         weight: 2.2;
         commands: icon;
         color: Theme.mint-ink;
-        transform-rotation: busy ? Math.mod(animation-tick() / 1ms, 900) / 900 * 360deg : 0deg;
+        opacity: busy ? 0.3 + 0.7 * Math.abs(Math.cos(Math.mod(animation-tick() / 1ms, 1400) / 1400 * 180deg)) : 1;
     }
     ta := Hover { clicked => { root.clicked(); } }
 }
@@ -335,6 +334,8 @@ component Pill inherits Rectangle {
     in property <string> go-icon;
     in property <bool> rec;
     in property <bool> busy;
+    in property <color> accent: Theme.red;
+    in property <color> accent-ink: #fff;
     in-out property <string> text <=> input.text;
     in property <int> shake-tick;
     callback submitted;
@@ -377,7 +378,7 @@ component Pill inherits Rectangle {
             background: icon-button && ita.has-hover ? Theme.surface2 : transparent;
             Icon {
                 commands: icon;
-                color: icon-red ? Theme.red : (icon-button && ita.has-hover ? Theme.text : Theme.text3);
+                color: icon-red ? root.accent : (icon-button && ita.has-hover ? Theme.text : Theme.text3);
             }
             ita := TouchArea {
                 enabled: icon-button;
@@ -416,6 +417,8 @@ component Pill inherits Rectangle {
             icon: go-icon;
             rec: rec;
             busy: busy;
+            accent: root.accent;
+            accent-ink: root.accent-ink;
             clicked => { root.submitted(); }
         }
     }
@@ -956,6 +959,13 @@ export component AppWindow inherits Window {
     callback open-settings();
     callback fps-custom(string);
     callback sheet-pick(string);
+    callback live-edited(string);
+    in property <color> live-color: Theme.red;
+    in property <string> live-name;
+    in property <string> live-icon;
+    in property <bool> sheet-art;
+    in property <bool> show-bitrate;
+    in property <bool> saver;
     in property <[string]> sheet-icons;
     in property <string> q-fps: "FPS";
     // The round popup: notices, the AI offer and the settings.
@@ -1042,7 +1052,9 @@ export component AppWindow inherits Window {
             viewbox-height: self.height / 1px;
             // An ellipse in the real size: a fixed viewbox would keep a circle.
             commands: "M0 \{self.height / 2px}a\{self.width / 2px} \{self.height / 2px} 0 1 0 \{self.width / 1px} 0a\{self.width / 2px} \{self.height / 2px} 0 1 0 \{-self.width / 1px} 0z";
-            fill: @linear-gradient(180deg, #3ddc9712 0%, transparent 38%);
+            property <color> glow: tab == "live" && live-name != "" ? live-color.with-alpha(0.22) : #3ddc9712;
+            animate glow { duration: 400ms; }
+            fill: @linear-gradient(180deg, glow 0%, transparent 38%);
             stroke-width: 0;
         }
         // the X of Oval X: a big, quiet mark across the middle
@@ -1289,7 +1301,9 @@ export component AppWindow inherits Window {
                                     horizontal-stretch: 1;
                                     clip: true;
                                     search := TextInput {
-                                        y: (parent.height - self.height) / 2;
+                                        y: 0;
+                                        height: parent.height;
+                                        vertical-alignment: center;
                                         width: parent.width;
                                         text <=> root.search-text;
                                         font-size: 12 * UI.u;
@@ -1411,9 +1425,6 @@ export component AppWindow inherits Window {
                         border-radius: self.height / 2;
                         background: Theme.mint;
                         opacity: selected == 0 ? 0.35 : 1;
-                        drop-shadow-blur: selected == 0 ? 0 : 22 * UI.u;
-                        drop-shadow-offset-y: 8 * UI.u;
-                        drop-shadow-color: #3ddc9766;
                         transform-scale: selected == 0 ? 1 : (cta.pressed ? 0.96 : (cta.has-hover ? 1.04 : 1));
                         animate transform-scale { duration: 250ms; easing: Ease.out; }
                         HorizontalLayout {
@@ -1459,6 +1470,9 @@ export component AppWindow inherits Window {
                     icon-red: true;
                     placeholder: "Directo de Twitch, Kick, YouTube, TikTok…";
                     rec: true;
+                    accent: root.live-name == "" ? Theme.red : root.live-color;
+                    accent-ink: root.live-name == "Kick" || root.live-name == "TikTok" || root.live-name == "X" ? #0b1512 : #fff;
+                    edited(t) => { root.live-edited(t); }
                     text <=> root.live-text;
                     shake-tick: root.shake-live;
                     submitted => { root.submit-live(self.text); }
@@ -1470,11 +1484,36 @@ export component AppWindow inherits Window {
                     width: self.preferred-width;
                     spacing: 8 * UI.u;
                     QChip { label: q-live; open: menu-open && menu-ctx == "live"; clicked => { root.open-menu("live"); } }
-                    Text {
+                    if root.live-name == "": Text {
                         vertical-alignment: center;
                         text: "Se guarda en MP4 al detener";
                         font-size: 11.5 * UI.u;
                         color: Theme.text3;
+                    }
+                    if root.live-name != "": Rectangle {
+                        height: 32 * UI.u;
+                        border-radius: self.height / 2;
+                        background: root.live-color.with-alpha(0.16);
+                        border-width: 1px;
+                        border-color: root.live-color.with-alpha(0.55);
+                        HorizontalLayout {
+                            padding-left: 11 * UI.u;
+                            padding-right: 13 * UI.u;
+                            spacing: 7 * UI.u;
+                            Icon {
+                                y: (parent.height - self.height) / 2;
+                                size: 15 * UI.u;
+                                commands: root.live-icon;
+                                color: root.live-color;
+                            }
+                            Text {
+                                vertical-alignment: center;
+                                text: root.live-name;
+                                font-size: 12 * UI.u;
+                                font-weight: 700;
+                                color: Theme.text;
+                            }
+                        }
                     }
                 }
                 Queue {
@@ -1690,7 +1729,7 @@ export component AppWindow inherits Window {
                     x: 80 * UI.u;
                     width: parent.width - 160 * UI.u;
                     alignment: center;
-                    spacing: 9 * UI.u;
+                    spacing: 7 * UI.u;
                     Text {
                         text: sheet-title;
                         horizontal-alignment: center;
@@ -1698,6 +1737,39 @@ export component AppWindow inherits Window {
                         font-size: 19 * UI.u;
                         font-weight: 700;
                         color: Theme.text;
+                    }
+                    // AI notice: blocky picture -> sharp picture, hard to skip
+                    if sheet-art: Rectangle {
+                        height: 66 * UI.u;
+                        property <length> side: 56 * UI.u;
+                        property <length> left: (self.width - 176 * UI.u) / 2;
+                        for i in 16: Rectangle {
+                            x: parent.left + mod(i, 4) * parent.side / 4;
+                            y: 5 * UI.u + floor(i / 4) * parent.side / 4;
+                            width: parent.side / 4;
+                            height: parent.side / 4;
+                            background: Theme.mint.with-alpha(mod(i * 7, 5) / 8 + 0.12);
+                        }
+                        Icon {
+                            x: parent.left + 74 * UI.u;
+                            y: 19 * UI.u;
+                            size: 28 * UI.u;
+                            commands: "M4 12h15M13 6l6 6-6 6";
+                            color: Theme.mint;
+                        }
+                        Rectangle {
+                            x: parent.left + 120 * UI.u;
+                            y: 5 * UI.u;
+                            width: parent.side;
+                            height: parent.side;
+                            border-radius: self.width / 2;
+                            background: @radial-gradient(circle, Theme.mint 0%, Theme.mint.with-alpha(0.35) 100%);
+                            Icon {
+                                size: 30 * UI.u;
+                                commands: Icons.sparkle;
+                                color: #0b1512;
+                            }
+                        }
                     }
                     if sheet-text != "": Text {
                         text: sheet-text;
@@ -1708,7 +1780,7 @@ export component AppWindow inherits Window {
                     }
                     Rectangle { height: 4 * UI.u; }
                     for it[i] in sheet-items: Rectangle {
-                        height: (it.note != "" ? 42 : 34) * UI.u;
+                        height: (it.note != "" ? 39 : 32) * UI.u;
                         if i < sheet-icons.length && sheet-icons[i] != "": Icon {
                             x: 14 * UI.u;
                             size: 17 * UI.u;
@@ -1798,6 +1870,27 @@ export component AppWindow inherits Window {
                         font-weight: 700;
                         letter-spacing: 0.08 * 10.5 * UI.u;
                         color: Theme.text3;
+                    }
+                    if root.show-bitrate: Rectangle {
+                        height: 40 * UI.u;
+                        HorizontalLayout {
+                            padding-left: 14 * UI.u;
+                            padding-right: 8 * UI.u;
+                            Text {
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                                text: "Bitrate";
+                                font-size: 12.5 * UI.u;
+                                font-weight: 600;
+                                color: Theme.text2;
+                            }
+                            SegBox {
+                                y: (parent.height - self.height) / 2;
+                                height: 30 * UI.u;
+                                SegButton { small: true; label: "Alto"; on: !root.saver; clicked => { root.menu-pick("br:best"); } }
+                                SegButton { small: true; label: "Bajo"; on: root.saver; clicked => { root.menu-pick("br:saver"); } }
+                            }
+                        }
                     }
                     for m in menu-items: Rectangle {
                         height: (m.value == "light" ? 44 : 32) * UI.u;

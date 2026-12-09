@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Oval X, edition features
+
+- Bitrate switch (high / low) with an approximate size per resolution.
+- Interface sounds for finished downloads and selections, with a setting.
+- Directo takes the color and badge of the platform in the link.
+- Pages yt-dlp does not know are searched for their video address.
+- Instagram and X profile listing through gallery-dl (installed on consent, needs your cookies).
+- Illustration in the AI notice; the search button pulses instead of spinning.
+
 ### Oval Next (0.6.0, rama oval-next, en pruebas)
 - App nativa en Rust + Slint, sin WebView: ~93 MB de RAM en reposo frente a ~374 MB de 0.5.5, ventana en ~0,2 s.
 - El óvalo es una elipse real que se estira con la ventana; los clics fuera de ella pasan a lo de atrás.

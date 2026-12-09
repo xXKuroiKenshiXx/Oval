@@ -110,6 +110,11 @@ pub struct Job {
     /// Already retried once with YouTube's fallback clients.
     #[serde(skip)]
     retried: bool,
+    /// A video address found in the page, used when yt-dlp does not know the site.
+    #[serde(skip)]
+    media: Option<crate::sniff::Found>,
+    #[serde(skip)]
+    sniffed: bool,
 }
 
 #[derive(Default, Deserialize)]
@@ -278,6 +283,8 @@ impl Queue {
                     parts_done: 0,
                     run: 0,
                     retried: false,
+                    media: None,
+                    sniffed: false,
                 };
                 emit_job(app, &job);
                 added.push(job.clone());
@@ -446,6 +453,8 @@ impl Queue {
                 parts_done: 1,
                 run: 0,
                 retried: false,
+                media: None,
+                sniffed: false,
             };
             emit_job(app, &job);
             jobs.push(job);
@@ -575,10 +584,14 @@ pub fn schedule(app: &AppHandle) {
                 });
             }
             retry_if_blocked(&app, id);
+            #[cfg(desktop)]
+            sniff_unsupported(&app, id).await;
             schedule(&app);
         });
     }
 }
+
+const UNSUPPORTED: &str = "Este enlace no es compatible";
 
 /// A YouTube block turns on the fallback players and quietly retries the job
 /// once, so the user doesn't have to.
@@ -592,6 +605,41 @@ fn retry_if_blocked(app: &AppHandle, id: u64) {
             j.retried = true;
             j.status = Status::Queued;
             j.error = None;
+        }
+    });
+}
+
+/// yt-dlp does not know this page: look for the video in it and retry once.
+#[cfg(desktop)]
+async fn sniff_unsupported(app: &AppHandle, id: u64) {
+    let page = queue(app).update(app, id, |j| {
+        let unknown = j.status == Status::Error && j.error.as_deref() == Some(UNSUPPORTED) && !j.sniffed;
+        if unknown {
+            j.sniffed = true;
+            j.status = Status::Starting;
+            j.error = None;
+        }
+        unknown.then(|| j.url.clone())
+    });
+    let Some(Some(page)) = page else { return };
+    let found = crate::sniff::page(&page).await;
+    queue(app).update(app, id, |j| {
+        // Paused or canceled meanwhile: leave it alone.
+        if j.status != Status::Starting {
+            return;
+        }
+        match found {
+            Some(f) => {
+                if let Some(t) = &f.title {
+                    j.title = t.clone();
+                }
+                j.media = Some(f);
+                j.status = Status::Queued;
+            }
+            None => {
+                j.status = Status::Error;
+                j.error = Some(UNSUPPORTED.into());
+            }
         }
     });
 }
@@ -729,6 +777,18 @@ async fn run_job(app: &AppHandle, id: u64, run: u64) -> Result<(), String> {
         ]
         .map(String::from),
     );
+    let media = queue(app).jobs.lock().unwrap().iter().find(|j| j.id == id).and_then(|j| j.media.clone());
+    let url = match media {
+        Some(found) => {
+            if let (Some(i), Some(t)) = (args.iter().position(|a| a == "-o"), found.title.as_deref()) {
+                args[i + 1] = crate::sniff::file_name(t);
+            }
+            args.push("--referer".into());
+            args.push(url);
+            found.media
+        }
+        None => url,
+    };
     args.push("--".into());
     args.push(url);
 
@@ -1364,7 +1424,7 @@ pub(crate) fn clean_error(msg: &str) -> String {
     {
         "El canal no está en directo ahora".into()
     } else if lower.contains("unsupported url") {
-        "Este enlace no es compatible".into()
+        UNSUPPORTED.into()
     } else if lower.contains("not a bot")
         || lower.contains("too many requests")
         || lower.contains("page needs to be reloaded")

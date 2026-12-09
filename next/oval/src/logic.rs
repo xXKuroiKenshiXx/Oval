@@ -123,6 +123,40 @@ pub fn instagram_profile(url: &str) -> Option<(String, String)> {
 }
 
 /// `isCollection`: whole channels, profiles and playlists go to "Canal".
+/// A live platform's name, brand color (RGB) and 24x24 outline.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Platform {
+    pub name: &'static str,
+    pub rgb: u32,
+    pub icon: &'static str,
+}
+
+pub fn platform(url: &str) -> Option<Platform> {
+    let url = normalize_url(url.split_whitespace().next()?)?;
+    let host = host_of(&url);
+    let is = |d: &str| host == d || host.ends_with(&format!(".{d}"));
+    let p = |name, rgb, icon| Some(Platform { name, rgb, icon });
+    if is("twitch.tv") {
+        p("Twitch", 0x9146ff, "M5 3h15v10l-4 4h-4l-3 3v-3H5z M11 8v4M16 8v4")
+    } else if is("kick.com") {
+        p("Kick", 0x53fc18, "M5 4h5v4l3-4h6l-6 8 6 8h-6l-3-4v4H5z")
+    } else if is("youtube.com") || is("youtu.be") {
+        p("YouTube", 0xff4040, "M3 8a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z M10 9l5 3-5 3z")
+    } else if is("tiktok.com") {
+        p("TikTok", 0x25f4ee, "M14 4v11a4 4 0 1 1-4-4 M14 4c.5 3 2.5 4.500 5 5")
+    } else if is("x.com") || is("twitter.com") {
+        p("X", 0xe7e9ea, "M5 4l14 16M19 4L5 20")
+    } else if is("facebook.com") || is("fb.watch") {
+        p("Facebook", 0x3b8bff, "M14 21v-8h3l.500-3H14V8c0-1 .500-2 2-2h1.500V3.200C17 3 16 3 15 3c-2.500 0-4 1.500-4 4v3H8v3h3v8")
+    } else if is("instagram.com") {
+        p("Instagram", 0xe1306c, "M8 3h8a5 5 0 0 1 5 5v8a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5z M12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z")
+    } else if is("bilibili.com") || is("b23.tv") {
+        p("Bilibili", 0xfb7299, "M5 7h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z M8 3l3 4M16 3l-3 4 M8 12v2M16 12v2")
+    } else {
+        None
+    }
+}
+
 pub fn is_collection(url: &str) -> bool {
     let Ok(u) = Url::parse(url) else { return false };
     let host = host_of(url);
@@ -150,7 +184,7 @@ pub fn is_collection(url: &str) -> bool {
             .is_match(path)
             && !has_clip;
     }
-    instagram_profile(url).is_some()
+    instagram_profile(url).is_some() || crate::social::profile(url).is_some()
 }
 
 /// `isLive`: live channels go to "Directo".
@@ -412,5 +446,20 @@ mod tests {
         assert_eq!(stamp(5.0), "0:05");
         assert_eq!(mbps(1_000_000.0), "8,0 Mb/s");
         assert_eq!(title_key("¡Camión Rojo!"), "camionrojo");
+    }
+}
+
+#[cfg(test)]
+mod platform_tests {
+    use super::platform;
+
+    #[test]
+    fn colors_follow_the_link() {
+        assert_eq!(platform("https://www.twitch.tv/ibai").unwrap().name, "Twitch");
+        assert_eq!(platform("kick.com/xqc").unwrap().rgb, 0x53fc18);
+        assert_eq!(platform("https://youtu.be/abc").unwrap().name, "YouTube");
+        assert!(platform("https://example.com/live").is_none());
+        assert!(platform("https://notkick.com/a").is_none());
+        assert!(platform("").is_none());
     }
 }

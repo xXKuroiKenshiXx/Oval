@@ -164,6 +164,18 @@ fn streaming_channel(url: &str) -> Option<(&'static str, &str)> {
 pub async fn list(app: &AppHandle, url: &str, tab: &str, token: u64) -> Result<Summary, String> {
     cancel(app);
     let listing = CURRENT.lock().unwrap().0;
+    // Instagram and X profiles need their own reader.
+    #[cfg(desktop)]
+    if crate::social::profile(url).is_some() {
+        let (name, entries) = crate::social::list(app, url).await?;
+        if CURRENT.lock().unwrap().0 != listing {
+            return Err("cancelled".into());
+        }
+        let count = entries.len();
+        let channel = Some(name);
+        let _ = app.emit("channel-batch", Batch { token, channel: channel.clone(), entries });
+        return Ok(Summary { token, channel, count });
+    }
     let url = normalize(url, tab);
 
     let args = [
