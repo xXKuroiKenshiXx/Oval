@@ -27,6 +27,8 @@ pub struct Settings {
     pub window_style: String,
     /// Interface sounds (finished download, selection).
     pub sounds: bool,
+    /// App icon: "oval" (official) or "circle".
+    pub icon: String,
     /// "auto" follows the system; "es" or "en" force it.
     pub language: String,
 }
@@ -44,6 +46,7 @@ impl Default for Settings {
             ai_upscaler: "anime4k".into(),
             window_style: "oval".into(),
             sounds: true,
+            icon: "oval".into(),
             language: "auto".into(),
         }
     }

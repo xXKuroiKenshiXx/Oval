@@ -8,7 +8,9 @@ fn main() {
 
     slint_build::compile_with_config(
         "ui/app.slint",
-        slint_build::CompilerConfiguration::new().with_style("fluent".into()),
+        slint_build::CompilerConfiguration::new().with_style("fluent".into())
+            // icons and images travel inside the executable
+            .embed_resources(slint_build::EmbedResourcesKind::EmbedFiles),
     )
     .expect("compile ui/app.slint");
 

@@ -875,7 +875,10 @@ export component AppWindow inherits Window {
     no-frame: true;
     background: transparent;
     title: "Oval";
-    icon: @image-url("../../../icons/icon.png"); // taskbar
+    in property <bool> round-icon;
+    out property <image> oval-image: @image-url("../../../icons/icon.png");
+    out property <image> circle-image: @image-url("../../../icons/circle.png");
+    icon: round-icon ? circle-image : oval-image;
     /// Regular window instead of the floating ellipse (Settings).
     in property <bool> squared: false;
     default-font-family: Theme.font;

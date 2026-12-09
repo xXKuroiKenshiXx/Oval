@@ -1122,6 +1122,7 @@ impl Ctl {
         };
         let items = vec![
             Self::item("style:toggle", if s.window_style == "window" { tl!("Forma: ventana normal", "Shape: normal window") } else { tl!("Forma: óvalo", "Shape: oval") }, tl!("para los que lloran por todo", "for those who cry about everything"), false),
+            Self::item("icon:toggle", if s.icon == "circle" { tl!("Icono: círculo", "Icon: circle") } else { tl!("Icono: óvalo", "Icon: oval") }, "", false),
             Self::item(&format!("profile:{}", next(&["balanced", "max", "light"], &s.profile)), &lf!("Velocidad: {profile}", "Speed: {profile}"), profile_note, false),
             if crate::enhance::ai_installed() {
                 {
@@ -1149,7 +1150,7 @@ impl Ctl {
             Self::item("sound:toggle", if s.sounds { tl!("Sonidos: activados", "Sounds: on") } else { tl!("Sonidos: apagados", "Sounds: off") }, "", false),
             Self::item("update:check", tl!("Buscar actualizaciones", "Check for updates"), "", false),
         ];
-        let icons: Vec<SharedString> = ["baby", "bolt", "sparkle", "cookie", "globe", "speaker", "refresh"].iter().map(|k| icon_path(k).into()).collect();
+        let icons: Vec<SharedString> = ["baby", "appicon", "bolt", "sparkle", "cookie", "globe", "speaker", "refresh"].iter().map(|k| icon_path(k).into()).collect();
         self.open_sheet("settings", "Oval", lf!("Edición X · versión {}", "X edition · version {}", env!("CARGO_PKG_VERSION")), items, tl!("Toca una opción para cambiarla", "Tap an option to change it"));
         if let Some(ui) = self.ui() {
             ui.set_sheet_icons(ModelRc::new(VecModel::from(icons)));
@@ -1208,6 +1209,13 @@ impl Ctl {
                 let i = ups.iter().position(|u| u.0 == s.ai_upscaler).unwrap_or(0);
                 let next = ups[(i + 1) % ups.len()].0.to_string();
                 settings::update(&self.app, |s| s.ai_upscaler = next);
+                self.open_settings();
+            }
+            "icon:toggle" => {
+                settings::update(&self.app, |s| s.icon = if s.icon == "circle" { "oval".into() } else { "circle".into() });
+                if let Some(ui) = self.ui() {
+                    crate::window::set_icon(&ui, settings::get(&self.app).icon == "circle");
+                }
                 self.open_settings();
             }
             "style:toggle" => {
@@ -1331,6 +1339,7 @@ impl Ctl {
     fn apply_style(&self) {
         if let Some(ui) = self.ui() {
             ui.set_squared(settings::get(&self.app).window_style == "window");
+            crate::window::set_icon(&ui, settings::get(&self.app).icon == "circle");
         }
     }
 
@@ -1813,6 +1822,7 @@ fn icon_path(name: &str) -> &'static str {
         "bolt" => "M13 3L5.5 13.5h5.5l-1 7.5 7.5-10.5h-5.5z",
         "sparkle" => "M12 3.5l1.9 5.6 5.6 1.9-5.6 1.9-1.9 5.6-1.9-5.6-5.6-1.9 5.6-1.9z M19 16v4M17 18h4",
         "cookie" => "M12 3a9 9 0 1 0 9 9 3 3 0 0 1-3-3 3 3 0 0 1-3-3 3 3 0 0 1-3-3z M9 11h.1M14 15h.1M9 16h.1",
+        "appicon" => "M2.5 12a9.5 7 0 1 0 19 0a9.5 7 0 1 0-19 0z M12 8.500v6 M9.500 12.500l2.500 2.500 2.500-2.500",
         "globe" => "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M3 12h18 M12 3a13 13 0 0 1 0 18 M12 3a13 13 0 0 0 0 18",
         "speaker" => "M4 9.5h3.5L12 6v12l-4.5-3.5H4z M15.5 9a4 4 0 0 1 0 6 M18 6.5a7.5 7.5 0 0 1 0 11",
         "refresh" => "M19.5 12a7.5 7.5 0 1 1-2.2-5.3 M19.5 4.5v4.5h-4.5",

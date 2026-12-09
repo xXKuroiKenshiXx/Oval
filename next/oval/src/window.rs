@@ -37,6 +37,35 @@ pub fn clamp_size(w: f32, h: f32, screen: Option<(f32, f32)>) -> (f32, f32) {
     (fix(w, mw), fix(h, mh))
 }
 
+/// The icon chosen in Settings, on the window and (Windows) on the taskbar,
+/// which keeps showing the executable's icon unless told otherwise.
+pub fn set_icon(app: &AppWindow, round: bool) {
+    apply_icon(app, round);
+    // At startup the native window may not exist yet: apply once more.
+    let app = app.as_weak();
+    slint::Timer::single_shot(std::time::Duration::from_millis(600), move || {
+        if let Some(app) = app.upgrade() {
+            apply_icon(&app, round);
+        }
+    });
+}
+
+fn apply_icon(app: &AppWindow, round: bool) {
+    app.set_round_icon(round);
+    let image = if round { app.get_circle_image() } else { app.get_oval_image() };
+    let Some(pixels) = image.to_rgba8() else { return };
+    let rgba = pixels.as_bytes().to_vec();
+    with_winit(app, |w| {
+        let Ok(icon) = winit::window::Icon::from_rgba(rgba, pixels.width(), pixels.height()) else { return };
+        #[cfg(windows)]
+        {
+            use winit::platform::windows::WindowExtWindows;
+            w.set_taskbar_icon(Some(icon.clone()));
+        }
+        w.set_window_icon(Some(icon));
+    });
+}
+
 fn with_winit<R>(app: &AppWindow, f: impl FnOnce(&winit::window::Window) -> R) -> Option<R> {
     let mut out = None;
     app.window().with_winit_window(|w: &winit::window::Window| out = Some(f(w)));
