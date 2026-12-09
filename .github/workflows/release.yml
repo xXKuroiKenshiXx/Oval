@@ -110,7 +110,7 @@ jobs:
           # inside the container fails, so build with what is installed.
           flatpak-builder --disable-updates --disable-rofiles-fuse --repo=repo --force-clean \
             build packaging/flatpak/io.github.xxkuroikenshixx.oval.yml
-          flatpak-builder --disable-rofiles-fuse --run build packaging/flatpak/io.github.xxkuroikenshixx.oval.yml oval --version
+          flatpak build build /app/bin/oval --version
           mkdir dist
           flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
             repo "dist/OvalX-${VERSION#v}-x86_64.flatpak" io.github.xxkuroikenshixx.oval
