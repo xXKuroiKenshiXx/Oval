@@ -70,6 +70,7 @@ const OVAL_INSET: f64 = 14.0;
 /// transparent window. A light poll of the cursor toggles Tauri's
 /// ignore-cursor-events flag; unlike a window region this keeps the
 /// anti-aliased edge and causes no DWM artifacts.
+#[cfg(not(oval_next))]
 pub fn click_through_outside_oval(window: tauri::WebviewWindow) {
     std::thread::spawn(move || {
         let mut ignoring = false;
@@ -245,6 +246,7 @@ mod tests {
 }
 
 /// Shows Oval's window above everything else.
+#[cfg(not(oval_next))]
 pub fn bring_to_front(app: &tauri::AppHandle) {
     use tauri::Manager;
     if let Some(w) = app.get_webview_window("main") {

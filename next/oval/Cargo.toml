@@ -1,0 +1,73 @@
+[package]
+name = "oval-next"
+version = "0.6.0"
+description = "Oval: minimal oval video downloader (native Rust UI)"
+authors = ["xXKuroiKenshiXx"]
+license = "MIT"
+repository = "https://github.com/xXKuroiKenshiXx/Oval"
+edition = "2021"
+rust-version = "1.85"
+publish = false
+
+[[bin]]
+name = "oval"
+path = "src/main.rs"
+
+[dependencies]
+# `tauri` here is Oval's own host shim (next/host), not the Tauri framework:
+# it lets this binary compile the shared engine files in ../../src unchanged.
+tauri = { package = "oval-host", path = "../host" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["process", "io-util", "sync", "time", "fs", "macros", "rt-multi-thread", "net"] }
+dirs = "6"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "json"] }
+futures-util = "0.3"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+trash = "5"
+tiny_http = "0.12"
+tempfile = "3"
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "tokio"] }
+arboard = { version = "3", default-features = false }
+slint = { version = "=1.19.1", default-features = false, features = [
+    "std",
+    "compat-1-2",
+    "backend-winit",
+    "renderer-femtovg",
+    "unstable-winit-030",
+] }
+regex = "1.13.2"
+url = "2.5.9"
+image = { version = "0.25.9", default-features = false, features = ["jpeg", "png", "webp"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+tar = "0.4"
+lzma-rs = "0.3"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_JobObjects",
+    "Win32_System_Power",
+    "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_System_Registry",
+] }
+
+[build-dependencies]
+slint-build = "=1.19.1"
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "abort"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(desktop)', 'cfg(mobile)', 'cfg(oval_next)'] }

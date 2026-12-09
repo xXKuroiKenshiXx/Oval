@@ -24,6 +24,11 @@ impl Default for Settings {
 pub struct Store(pub Mutex<Settings>);
 
 fn file(app: &AppHandle) -> Option<PathBuf> {
+    // Portable copies and tests can keep their settings elsewhere.
+    #[cfg(desktop)]
+    if let Some(dir) = std::env::var_os("OVAL_CONFIG_DIR") {
+        return Some(PathBuf::from(dir).join("settings.json"));
+    }
     #[cfg(desktop)]
     let _ = app;
     #[cfg(desktop)]
@@ -35,7 +40,8 @@ fn file(app: &AppHandle) -> Option<PathBuf> {
 pub fn load(app: &AppHandle) -> Settings {
     file(app)
         .and_then(|f| std::fs::read_to_string(f).ok())
-        .and_then(|s| serde_json::from_str(&s).ok())
+        // Notepad and PowerShell 5.1 save UTF-8 with a BOM, which serde rejects.
+        .and_then(|s| serde_json::from_str(s.trim_start_matches('\u{feff}')).ok())
         .unwrap_or_default()
 }
 

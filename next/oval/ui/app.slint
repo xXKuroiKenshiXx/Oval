@@ -1,0 +1,1706 @@
+// Oval's interface, ported 1:1 from ui/index.html + ui/style.css.
+// Everything is laid out on a 672-unit circle (`UI.u` = one CSS pixel of the
+// original) and scaled to the window, exactly like the CSS `--s` variable.
+
+import { Palette } from "std-widgets.slint";
+
+export global UI {
+    in-out property <length> u: 1px;
+}
+
+export global Theme {
+    in-out property <bool> dark: Palette.color-scheme != ColorScheme.light;
+    out property <color> bg1: dark ? #24242c : #ffffff;
+    out property <color> bg2: dark ? #15151a : #f3f3f6;
+    out property <color> bg3: dark ? #0d0d10 : #e9e9ee;
+    out property <color> surface: dark ? #ffffff0b : #1414280a;
+    out property <color> surface2: dark ? #ffffff13 : #14142812;
+    out property <color> surface3: dark ? #ffffff1c : #1414281c;
+    out property <color> line: dark ? #ffffff14 : #14142814;
+    out property <color> line2: dark ? #ffffff24 : #14142824;
+    out property <color> text: dark ? #f2f2f5 : #17171c;
+    out property <color> text2: dark ? #f2f2f59e : #17171c9e;
+    out property <color> text3: dark ? #f2f2f561 : #17171c66;
+    out property <color> mint: dark ? #3ddc97 : #17b878;
+    out property <color> mint-ink: dark ? #06291a : #ffffff;
+    out property <color> mint-soft: dark ? #3ddc9729 : #17b87824;
+    out property <color> red: dark ? #ff5d6c : #ec3f52;
+    out property <color> red-soft: dark ? #ff5d6c2e : #ec3f5221;
+    out property <color> amber: #ffc861;
+    out property <color> shadow: dark ? #0000006b : #14142838;
+    out property <color> violet: #7d73ff29;
+    out property <color> violet-line: #9187ff73;
+    out property <string> font: "Segoe UI Variable Text";
+    out property <string> display: "Segoe UI Variable Display";
+}
+
+// cubic-bezier(0.22, 1, 0.36, 1): the CSS --ease
+global Ease {
+    out property <easing> out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+// ---------------------------------------------------------------- icons
+
+// One stroked SVG path from the original markup (viewBox 0 0 24 24).
+component Icon inherits Path {
+    in property <length> size: 19 * UI.u;
+    in property <float> weight: 1.8;
+    in property <color> color: Theme.text3;
+    in property <bool> filled: false;
+    width: size;
+    height: size;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: filled ? transparent : color;
+    fill: filled ? color : transparent;
+    stroke-width: weight * size / 24;
+    stroke-line-cap: round;
+}
+
+export global Icons {
+    out property <string> min: "M6 12h12";
+    out property <string> close: "M7 7l10 10M17 7l-10 10";
+    out property <string> paste: "M9 4h6a2 2 0 0 1 0 4h-6a2 2 0 0 1 0-4z M8 6H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-1";
+    out property <string> down: "M12 5v11M7 11.5l5 5 5-5M7 20h10";
+    out property <string> grid: "M6 4h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z M15 4h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z M6 13h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z M15 13h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z";
+    out property <string> search: "M17 11a6 6 0 1 1-12 0a6 6 0 1 1 12 0z M20 20l-4.2-4.2";
+    out property <string> live: "M14.2 12a2.2 2.2 0 1 1-4.4 0a2.2 2.2 0 1 1 4.4 0z M8.2 15.8a5.4 5.4 0 0 1 0-7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.4 18.6a9.3 9.3 0 0 1 0-13.2M18.6 5.4a9.3 9.3 0 0 1 0 13.2";
+    out property <string> chevron: "M8 10l4 4 4-4";
+    out property <string> folder: "M3 7.5A2.5 2.5 0 0 1 5.5 5h3.6l2 2h7.4A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z";
+    out property <string> pencil: "M14.5 5.5l4 4M4 20l1-4.5L15.8 4.7a1.8 1.8 0 0 1 2.5 0l1 1a1.8 1.8 0 0 1 0 2.5L8.5 19z";
+    out property <string> clear: "M3.5 12.5l4 4 8-9M12.5 15.5l1 1 8-9";
+    out property <string> grip: "M7.5 18.75L18.75 7.5M13.5 19.2l5.7-5.7";
+    out property <string> trash: "M5 7h14M10 7V5.5h4V7M7 7l.8 11.2a1.5 1.5 0 0 0 1.5 1.3h5.4a1.5 1.5 0 0 0 1.5-1.3L17 7M10.5 11v5M13.5 11v5";
+    out property <string> x: "M8 8l8 8M16 8l-8 8";
+    out property <string> x2: "M7.5 7.5l9 9M16.5 7.5l-9 9";
+    out property <string> pause: "M8.3 6h1a1.3 1.3 0 0 1 1.3 1.3v9.4a1.3 1.3 0 0 1-1.3 1.3h-1a1.3 1.3 0 0 1-1.3-1.3v-9.4a1.3 1.3 0 0 1 1.3-1.3z M14.7 6h1a1.3 1.3 0 0 1 1.3 1.3v9.4a1.3 1.3 0 0 1-1.3 1.3h-1a1.3 1.3 0 0 1-1.3-1.3v-9.4a1.3 1.3 0 0 1 1.3-1.3z";
+    out property <string> play: "M8.5 6.6v10.8a1 1 0 0 0 1.5.86l8.6-5.4a1 1 0 0 0 0-1.72L10 5.74a1 1 0 0 0-1.5.86z";
+    out property <string> stop: "M9.2 7h5.6a2.2 2.2 0 0 1 2.2 2.2v5.6a2.2 2.2 0 0 1-2.2 2.2h-5.6a2.2 2.2 0 0 1-2.2-2.2v-5.6a2.2 2.2 0 0 1 2.2-2.2z";
+    out property <string> retry: "M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4";
+    out property <string> check: "M5.5 12.5l4 4 9-9";
+    out property <string> bang: "M12 7v6M12 17h.01";
+    out property <string> playglyph: "M9 7.3v9.4a.8.8 0 0 0 1.2.7l7.3-4.7a.8.8 0 0 0 0-1.4l-7.3-4.7A.8.8 0 0 0 9 7.3z";
+}
+
+// ---------------------------------------------------------------- data
+
+export struct JobView {
+    id: int,
+    title: string,
+    status: string,      // queued starting downloading processing paused done error
+    progress: float,
+    thumb: image,
+    has-thumb: bool,
+    live: bool,
+    rec: bool,           // "REC" badge in the meta line
+    lead: string,        // bold part
+    rest: string,        // the rest of the meta line
+    eta: string,         // mint "quedan …"
+    icon: string,        // pause play stop retry
+    toggle-title: string,
+    stop-title: string,
+}
+
+export struct TileView {
+    index: int,
+    title: string,
+    dur: string,
+    thumb: image,
+    has-thumb: bool,
+    hue: float,
+    off: bool,
+    have: bool,
+    partial: bool,
+    tag: string,
+    used: bool,          // false = empty slot at the end of the last row
+}
+
+export struct TileRow {
+    row: int,
+    a: TileView,
+    b: TileView,
+    c: TileView,
+}
+
+export struct MenuItem {
+    value: string,
+    label: string,
+    note: string,
+    on: bool,
+}
+
+export struct Section {
+    key: string,
+    label: string,
+}
+
+// ---------------------------------------------------------------- pieces
+
+component Hover inherits TouchArea {
+    mouse-cursor: pointer;
+}
+
+// .dot
+component Dot inherits Rectangle {
+    in property <string> glyph;
+    in property <bool> danger;
+    callback clicked;
+    width: 22 * UI.u;
+    height: self.width;
+    border-radius: self.width / 2;
+    background: ta.has-hover ? (danger ? Theme.red : Theme.surface3) : Theme.surface;
+    border-width: ta.has-hover && danger ? 0 : 1px;
+    border-color: Theme.line;
+    animate background { duration: 200ms; }
+    transform-scale: ta.pressed ? 0.9 : 1;
+    animate transform-scale { duration: 200ms; easing: Ease.out; }
+    Icon {
+        size: 12 * UI.u;
+        weight: 1.6 * 2;
+        commands: glyph;
+        color: ta.has-hover ? (danger ? #fff : Theme.text) : Theme.text3;
+    }
+    ta := Hover { clicked => { root.clicked(); } }
+}
+
+// .seg (MP4 / MP3, channel sections, Todos / Ninguno)
+component SegButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> on;
+    in property <bool> small;
+    callback clicked;
+    height: (small ? 24 : 26) * UI.u;
+    width: t.preferred-width + 22 * UI.u;
+    border-radius: self.height / 2;
+    background: on ? Theme.surface3 : transparent;
+    border-width: on ? 1px : 0;
+    border-color: Theme.line;
+    animate background { duration: 200ms; }
+    t := Text {
+        text: label;
+        font-size: 11.5 * UI.u;
+        font-weight: small ? 600 : 700;
+        letter-spacing: (small ? 0.01 : 0.04) * 11.5 * UI.u;
+        color: on ? Theme.text : (ta.has-hover ? Theme.text2 : Theme.text3);
+        animate color { duration: 200ms; }
+    }
+    ta := Hover { clicked => { root.clicked(); } }
+}
+
+component SegBox inherits Rectangle {
+    border-radius: self.height / 2;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.line;
+    HorizontalLayout {
+        padding: 3 * UI.u;
+        spacing: 2 * UI.u;
+        @children
+    }
+}
+
+// .qchip
+component QChip inherits Rectangle {
+    in property <string> label;
+    in property <bool> open;
+    callback clicked(/* x */ length, /* y */ length, /* w */ length, /* h */ length);
+    height: 32 * UI.u;
+    width: l.preferred-width + 19 * UI.u + 15 * UI.u + 2 * UI.u;
+    border-radius: self.height / 2;
+    background: ta.has-hover || open ? Theme.surface3 : Theme.surface;
+    border-width: 1px;
+    border-color: Theme.line;
+    animate background { duration: 200ms; }
+    l := Text {
+        x: 12 * UI.u;
+        text: label;
+        font-size: 11.5 * UI.u;
+        font-weight: 700;
+        letter-spacing: 0.03 * 11.5 * UI.u;
+        color: ta.has-hover || open ? Theme.text : Theme.text2;
+    }
+    Icon {
+        x: parent.width - 7 * UI.u - self.width;
+        size: 15 * UI.u;
+        weight: 2;
+        commands: Icons.chevron;
+        color: l.color;
+        transform-rotation: open ? 180deg : 0deg;
+        animate transform-rotation { duration: 300ms; easing: Ease.out; }
+    }
+    ta := Hover {
+        clicked => { root.clicked(root.absolute-position.x, root.absolute-position.y, root.width, root.height); }
+    }
+}
+
+// .chip
+component Chip inherits Rectangle {
+    in property <string> label;
+    in property <string> icon;
+    in property <bool> enabled: true;
+    callback clicked;
+    height: 32 * UI.u;
+    width: (icon != "" ? 15 * UI.u + 8 * UI.u : 0) + t.preferred-width + 25 * UI.u;
+    border-radius: self.height / 2;
+    background: ta.has-hover && enabled ? Theme.surface3 : Theme.surface;
+    border-width: 1px;
+    border-color: Theme.line;
+    opacity: enabled ? 1 : 0.55;
+    animate background { duration: 200ms; }
+    HorizontalLayout {
+        padding-left: (icon != "" ? 11 : 14) * UI.u;
+        padding-right: 14 * UI.u;
+        spacing: 8 * UI.u;
+        alignment: center;
+        if icon != "": Icon {
+            y: (parent.height - self.height) / 2;
+            size: 15 * UI.u;
+            commands: icon;
+            color: t.color;
+        }
+        t := Text {
+            text: label;
+            vertical-alignment: center;
+            font-size: 12 * UI.u;
+            font-weight: 600;
+            color: ta.has-hover && enabled ? Theme.text : Theme.text2;
+        }
+    }
+    ta := Hover { enabled: root.enabled; clicked => { root.clicked(); } }
+}
+
+// Spinning arc used by .go.busy, .engine-ring and .item.starting.
+component Spinner inherits Rectangle {
+    in property <color> ink: Theme.mint;
+    in property <color> track: Theme.surface3;
+    in property <float> arc: 0.3;
+    in property <length> thickness: 3px;
+    property <angle> cut: arc * 360deg;
+    border-radius: self.width / 2;
+    background: @conic-gradient(ink 0deg, ink cut, track cut, track 360deg);
+    transform-rotation: Math.mod(animation-tick() / 1ms, 900) / 900 * 360deg;
+    Rectangle {
+        width: parent.width - 2 * thickness;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: Theme.bg2;
+    }
+}
+
+// .go (mint round button; red with a dot for recording)
+component Go inherits Rectangle {
+    in property <string> icon;
+    in property <bool> rec;
+    in property <bool> busy;
+    callback clicked;
+    width: 44 * UI.u;
+    height: self.width;
+    border-radius: self.width / 2;
+    background: rec ? Theme.red : Theme.mint;
+    drop-shadow-blur: (ta.has-hover ? 24 : 18) * UI.u;
+    drop-shadow-offset-y: (ta.has-hover ? 8 : 6) * UI.u;
+    drop-shadow-color: rec ? #ff5d6c80 : #3ddc9773;
+    transform-scale: ta.pressed ? 0.94 : (ta.has-hover ? 1.06 : 1);
+    animate transform-scale { duration: 250ms; easing: Ease.out; }
+    if rec: Rectangle {
+        width: 14 * UI.u;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: #fff;
+    }
+    if !rec: Icon {
+        size: 20 * UI.u;
+        weight: 2.2;
+        commands: icon;
+        color: Theme.mint-ink;
+        transform-rotation: busy ? Math.mod(animation-tick() / 1ms, 900) / 900 * 360deg : 0deg;
+    }
+    ta := Hover { clicked => { root.clicked(); } }
+}
+
+// .pill: icon, text field, go button
+component Pill inherits Rectangle {
+    in property <string> icon;
+    in property <bool> icon-button;
+    in property <bool> icon-red;
+    in property <string> placeholder;
+    in property <string> go-icon;
+    in property <bool> rec;
+    in property <bool> busy;
+    in-out property <string> text <=> input.text;
+    in property <int> shake-tick;
+    callback submitted;
+    callback icon-clicked;
+    callback edited(string);
+    public function focus-input() { input.focus(); }
+    public function select-all() { input.select-all(); }
+
+    width: 500 * UI.u;
+    height: 56 * UI.u;
+    border-radius: self.height / 2;
+    background: input.has-focus ? Theme.surface2 : Theme.surface;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.line2 : Theme.line;
+    animate background, border-color { duration: 250ms; }
+    property <float> phase: 0;
+    changed shake-tick => { phase = 0; phase = 1; }
+    animate phase { duration: 400ms; easing: Ease.out; }
+    // focus ring: 0 0 0 4px mint-soft
+    Rectangle {
+        visible: input.has-focus;
+        x: -4 * UI.u;
+        y: -4 * UI.u;
+        width: parent.width + 8 * UI.u;
+        height: parent.height + 8 * UI.u;
+        border-radius: self.height / 2;
+        border-width: 4 * UI.u;
+        border-color: Theme.mint-soft;
+    }
+    HorizontalLayout {
+        padding-left: 7 * UI.u;
+        padding-right: 6 * UI.u;
+        spacing: 8 * UI.u;
+        alignment: stretch;
+        Rectangle {
+            width: 42 * UI.u;
+            height: 42 * UI.u;
+            y: (parent.height - self.height) / 2;
+            border-radius: self.width / 2;
+            background: icon-button && ita.has-hover ? Theme.surface2 : transparent;
+            Icon {
+                commands: icon;
+                color: icon-red ? Theme.red : (icon-button && ita.has-hover ? Theme.text : Theme.text3);
+            }
+            ita := TouchArea {
+                enabled: icon-button;
+                mouse-cursor: icon-button ? pointer : default;
+                clicked => { root.icon-clicked(); }
+            }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            clip: true;
+            input := TextInput {
+                y: (parent.height - self.height) / 2;
+                width: parent.width;
+                font-size: 14.5 * UI.u;
+                font-weight: 500;
+                color: Theme.text;
+                selection-background-color: Theme.mint-soft;
+                single-line: true;
+                accepted => { root.submitted(); }
+                edited => { root.edited(self.text); }
+            }
+            if input.text == "": Text {
+                x: 0;
+                text: placeholder;
+                font-size: 14.5 * UI.u;
+                font-weight: 500;
+                color: Theme.text3;
+                vertical-alignment: center;
+                height: parent.height;
+            }
+        }
+        Go {
+            y: (parent.height - self.height) / 2;
+            icon: go-icon;
+            rec: rec;
+            busy: busy;
+            clicked => { root.submitted(); }
+        }
+    }
+}
+
+// Progress ring around a round thumbnail (.ring)
+component Ring inherits Rectangle {
+    in property <float> p;
+    in property <color> c: Theme.mint;
+    in property <bool> waiting;
+    in property <bool> starting;
+    in property <bool> pulse;
+    in property <image> thumb;
+    in property <bool> has-thumb;
+    in property <string> badge;   // "" | "check" | "bang"
+    in property <bool> badge-red;
+    property <float> shown: p;
+    animate shown { duration: 400ms; }
+    property <angle> cut: shown * 360deg;
+    width: 46 * UI.u;
+    height: self.width;
+    border-radius: self.width / 2;
+    background: waiting ? Theme.surface2
+        : @conic-gradient(c 0deg, c cut, Theme.surface2 cut, Theme.surface2 360deg);
+    // live pulse: 0 0 0 6px fading
+    if pulse: Rectangle {
+        property <float> t: Math.mod(animation-tick() / 1ms, 1800) / 1800;
+        property <float> k: t < 0.5 ? t * 2 : 2 - t * 2;
+        width: parent.width + 12 * UI.u * k;
+        height: self.width;
+        border-radius: self.width / 2;
+        border-width: 6 * UI.u * k;
+        border-color: Theme.red.with-alpha(0.45 * (1 - k));
+    }
+    Rectangle {
+        width: parent.width - 6 * UI.u;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: Theme.bg2;
+        clip: true;
+        if has-thumb: Image {
+            width: parent.width;
+            height: parent.height;
+            source: thumb;
+            image-fit: cover;
+        }
+        if !has-thumb: Path {
+            width: 18 * UI.u;
+            height: 18 * UI.u;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            commands: Icons.playglyph;
+            fill: #888;
+        }
+    }
+    if starting: Spinner {
+        width: parent.width;
+        height: parent.width;
+        arc: 0.18;
+        track: transparent;
+        thickness: 3 * UI.u;
+        background: transparent;
+    }
+    if badge != "": Rectangle {
+        x: parent.width - self.width + 2 * UI.u;
+        y: parent.height - self.height + 2 * UI.u;
+        width: 18 * UI.u;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: badge-red ? Theme.red : Theme.mint;
+        border-width: 2 * UI.u;
+        border-color: Theme.bg2;
+        Icon {
+            size: 11 * UI.u;
+            weight: 3;
+            commands: badge == "bang" ? Icons.bang : Icons.check;
+            color: badge-red ? #fff : Theme.mint-ink;
+        }
+    }
+}
+
+// .act (round action button in a queue row)
+component Act inherits Rectangle {
+    in property <string> icon;
+    in property <bool> filled;
+    in property <bool> danger-hover;
+    in property <bool> armed;
+    callback clicked;
+    width: 34 * UI.u;
+    height: self.width;
+    border-radius: self.width / 2;
+    background: armed || (ta.has-hover && danger-hover) ? Theme.red-soft : (ta.has-hover ? Theme.surface3 : Theme.surface);
+    border-width: armed ? 1.5 * UI.u : 1px;
+    border-color: armed ? Theme.red : Theme.line;
+    animate background { duration: 200ms; }
+    transform-scale: ta.pressed ? 0.9 : 1;
+    animate transform-scale { duration: 200ms; easing: Ease.out; }
+    Icon {
+        size: 15 * UI.u;
+        weight: 2;
+        filled: filled;
+        commands: icon;
+        color: armed || (ta.has-hover && danger-hover) ? Theme.red : (ta.has-hover ? Theme.text : Theme.text2);
+    }
+    ta := Hover { clicked => { root.clicked(); } }
+}
+
+// .item
+component Item inherits Rectangle {
+    in property <JobView> job;
+    callback toggle(int);
+    callback cancel(int);
+    callback trash(int);
+    callback open(int);
+    property <bool> armed;
+    property <bool> shown;
+    init => { shown = true; }
+    height: 62 * UI.u;
+    border-radius: self.height / 2;
+    background: ta.has-hover ? Theme.surface2 : Theme.surface;
+    border-width: 1px;
+    border-color: Theme.line;
+    animate background { duration: 200ms; }
+    opacity: shown ? 1 : 0;
+    animate opacity { duration: 450ms; easing: Ease.out; }
+    ta := TouchArea {
+        mouse-cursor: job.status == "done" ? pointer : default;
+        clicked => { if job.status == "done" { root.open(job.id); } }
+    }
+    HorizontalLayout {
+        padding-left: 9 * UI.u;
+        padding-right: 8 * UI.u;
+        spacing: 14 * UI.u;
+        Ring {
+            y: (parent.height - self.height) / 2;
+            p: job.status == "done" || job.status == "error" || (job.live && job.status == "downloading") ? 1 : job.progress;
+            c: job.status == "paused" ? Theme.amber : (job.status == "error" || (job.live && job.status == "downloading") ? Theme.red : Theme.mint);
+            waiting: job.status == "queued";
+            starting: job.status == "starting";
+            pulse: job.live && job.status == "downloading";
+            thumb: job.thumb;
+            has-thumb: job.has-thumb;
+            badge: job.status == "done" ? "check" : (job.status == "error" ? "bang" : "");
+            badge-red: job.status == "error";
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 3 * UI.u;
+            horizontal-stretch: 1;
+            Text {
+                text: job.title;
+                font-size: 13.5 * UI.u;
+                font-weight: 600;
+                color: Theme.text;
+                overflow: elide;
+            }
+            HorizontalLayout {
+                spacing: 0;
+                alignment: start;
+                if job.rec: Rectangle {
+                    width: 12 * UI.u;
+                    Rectangle {
+                        x: 0;
+                        width: 7 * UI.u;
+                        height: self.width;
+                        border-radius: self.width / 2;
+                        background: Theme.red;
+                        opacity: 0.25 + 0.75 * Math.abs(Math.cos(Math.mod(animation-tick() / 1ms, 1400) / 1400 * 180deg));
+                    }
+                }
+                if job.rec: Text {
+                    text: "REC ";
+                    font-size: 11.5 * UI.u;
+                    font-weight: 700;
+                    letter-spacing: 0.04 * 11.5 * UI.u;
+                    color: Theme.red;
+                }
+                if job.lead != "": Text {
+                    text: job.lead;
+                    font-size: 11.5 * UI.u;
+                    font-weight: 600;
+                    color: Theme.text2;
+                }
+                Text {
+                    text: job.rest;
+                    font-size: 11.5 * UI.u;
+                    color: job.status == "error" ? Theme.red : Theme.text3;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+                if job.eta != "": Text {
+                    text: job.eta;
+                    font-size: 11.5 * UI.u;
+                    font-weight: 600;
+                    color: Theme.mint;
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 6 * UI.u;
+            alignment: center;
+            if job.status != "done": Act {
+                y: (parent.height - self.height) / 2;
+                icon: job.icon == "pause" ? Icons.pause : job.icon == "play" ? Icons.play : job.icon == "stop" ? Icons.stop : Icons.retry;
+                filled: job.icon != "retry";
+                clicked => { root.toggle(job.id); }
+            }
+            if job.status == "done": Act {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.trash;
+                danger-hover: true;
+                armed: root.armed;
+                clicked => {
+                    if root.armed { root.trash(job.id); root.armed = false; } else { root.armed = true; disarm.running = true; }
+                }
+            }
+            Act {
+                y: (parent.height - self.height) / 2;
+                icon: Icons.x;
+                danger-hover: true;
+                clicked => { root.cancel(job.id); }
+            }
+        }
+    }
+    disarm := Timer {
+        interval: 3s;
+        running: false;
+        triggered => { root.armed = false; self.running = false; }
+    }
+}
+
+// The engine status pill shown in an empty queue (.engine)
+component EnginePill inherits Rectangle {
+    in property <string> message;
+    in property <float> progress;     // < 0 = indeterminate
+    height: 32 * UI.u;
+    width: t.preferred-width + 41 * UI.u;
+    border-radius: self.height / 2;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.line;
+    HorizontalLayout {
+        padding-left: 9 * UI.u;
+        padding-right: 14 * UI.u;
+        spacing: 10 * UI.u;
+        alignment: center;
+        if progress < 0: Spinner {
+            y: (parent.height - self.height) / 2;
+            width: 18 * UI.u;
+            height: self.width;
+            thickness: 2.5 * UI.u;
+            background: transparent;
+        }
+        if progress >= 0: Rectangle {
+            property <angle> cut: progress * 360deg;
+            y: (parent.height - self.height) / 2;
+            width: 18 * UI.u;
+            height: self.width;
+            border-radius: self.width / 2;
+            background: @conic-gradient(Theme.mint 0deg, Theme.mint cut, Theme.surface3 cut, Theme.surface3 360deg);
+            Rectangle { width: 11 * UI.u; height: self.width; border-radius: self.width / 2; background: Theme.bg2; }
+        }
+        t := Text {
+            text: message;
+            vertical-alignment: center;
+            font-size: 12 * UI.u;
+            font-weight: 600;
+            color: Theme.text2;
+        }
+    }
+}
+
+// A queue (.queue) with its empty state.
+component Queue inherits Rectangle {
+    in property <[JobView]> jobs;
+    in property <string> empty-text;
+    in property <bool> engine-ready;
+    in property <string> engine-message;
+    in property <float> engine-progress;
+    callback toggle(int);
+    callback cancel(int);
+    callback trash(int);
+    callback open(int);
+    width: 520 * UI.u;
+    // empty state
+    VerticalLayout {
+        alignment: center;
+        spacing: 14 * UI.u;
+        opacity: jobs.length == 0 ? 1 : 0;
+        animate opacity { duration: 300ms; }
+        if !engine-ready: HorizontalLayout {
+            alignment: center;
+            EnginePill { message: engine-message; progress: engine-progress; }
+        }
+        Text {
+            text: empty-text;
+            horizontal-alignment: center;
+            font-size: 12.5 * UI.u;
+            letter-spacing: 0.01 * 12.5 * UI.u;
+            color: Theme.text3;
+        }
+    }
+    Flickable {
+        viewport-height: jobs.length * 70 * UI.u + 16 * UI.u;
+        for job[i] in jobs: Item {
+            x: 4 * UI.u;
+            y: 8 * UI.u + i * 70 * UI.u;
+            width: parent.width - 8 * UI.u;
+            job: job;
+            toggle(id) => { root.toggle(id); }
+            cancel(id) => { root.cancel(id); }
+            trash(id) => { root.trash(id); }
+            open(id) => { root.open(id); }
+        }
+    }
+}
+
+// .tile in the channel grid
+component Tile inherits Rectangle {
+    in property <TileView> tile;
+    callback toggled(int, bool /* shift */);
+    property <bool> shown;
+    init => { shown = true; }
+    border-radius: 14 * UI.u;
+    clip: false;
+    opacity: shown ? 1 : 0;
+    animate opacity { duration: 400ms; easing: Ease.out; }
+    property <color> ring: tile.have ? Theme.amber : (tile.off ? Theme.red : Theme.mint);
+    transform-scale: ta.pressed ? 0.97 : 1;
+    animate transform-scale { duration: 250ms; easing: Ease.out; }
+    property <length> lift: ta.has-hover ? -2 * UI.u : 0;
+    animate lift { duration: 250ms; easing: Ease.out; }
+    // outer ring (box-shadow 0 0 0 2px)
+    Rectangle {
+        x: -2 * UI.u;
+        y: -2 * UI.u + lift;
+        width: parent.width + 4 * UI.u;
+        height: parent.height + 4 * UI.u;
+        border-radius: 16 * UI.u;
+        background: tile.have && !tile.off ? transparent : ring;
+        border-width: tile.have && !tile.off ? 1.5 * UI.u : 0;
+        border-color: Theme.amber;
+        drop-shadow-blur: 16 * UI.u;
+        drop-shadow-offset-y: 6 * UI.u;
+        drop-shadow-color: Theme.shadow;
+        animate background { duration: 250ms; }
+    }
+    Rectangle {
+        y: lift;
+        border-radius: 14 * UI.u;
+        clip: true;
+        background: tile.has-thumb ? Theme.surface2
+            : @linear-gradient(135deg, hsv(tile.hue, 0.6, 0.55), hsv(tile.hue + 50, 0.6, 0.26));
+        if tile.has-thumb: Image {
+            width: parent.width;
+            height: parent.height;
+            source: tile.thumb;
+            image-fit: cover;
+            opacity: tile.off ? (tile.have ? 0.62 : 0.55) : 1;
+            colorize: tile.off && !tile.have ? #7a7a7a : transparent;
+        }
+        if !tile.has-thumb: Path {
+            y: parent.height * 0.4 - self.height / 2;
+            width: 28 * UI.u;
+            height: self.width;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            commands: Icons.playglyph;
+            fill: #ffffff80;
+        }
+        // .shade
+        Rectangle { background: @linear-gradient(180deg, transparent 45%, #000000bf 100%); }
+        if tile.off && !tile.have: Rectangle { background: Theme.red-soft; }
+        if tile.off && tile.have: Rectangle { background: #ffc8611a; }
+        if tile.dur != "": Rectangle {
+            x: 7 * UI.u;
+            y: 7 * UI.u;
+            height: 15 * UI.u;
+            width: d.preferred-width + 12 * UI.u;
+            border-radius: self.height / 2;
+            background: #0000008c;
+            d := Text { text: tile.dur; font-size: 9.5 * UI.u; font-weight: 700; color: #fff; }
+        }
+        Text {
+            x: 9 * UI.u;
+            y: parent.height - self.height - 6 * UI.u;
+            width: parent.width - 18 * UI.u;
+            height: min(self.preferred-height, 27 * UI.u);
+            text: tile.title;
+            wrap: word-wrap;
+            overflow: elide;
+            font-size: 10.5 * UI.u;
+            font-weight: 600;
+            color: #fff;
+            stroke: #00000040;
+            stroke-width: 0.6px;
+        }
+        if (tile.have && tile.off) || (tile.partial && !tile.off): Rectangle {
+            y: tile.partial && !tile.have ? parent.height * 0.7 - self.height / 2 : parent.height * 0.44 - self.height / 2;
+            height: 19 * UI.u;
+            width: tg.preferred-width + 20 * UI.u;
+            border-radius: self.height / 2;
+            background: tile.have ? Theme.amber : #140f04c7;
+            border-width: tile.have ? 0 : 1px;
+            border-color: Theme.amber;
+            tg := Text {
+                text: tile.tag;
+                font-size: 10.5 * UI.u;
+                font-weight: 700;
+                color: tile.have ? #3b2b00 : Theme.amber;
+            }
+        }
+        if tile.partial: Rectangle {
+            border-radius: 14 * UI.u;
+            border-width: 2 * UI.u;
+            border-color: Theme.amber.with-alpha(0.9);
+        }
+    }
+    // .mark
+    Rectangle {
+        x: parent.width - self.width - 6 * UI.u;
+        y: 6 * UI.u + lift;
+        width: 20 * UI.u;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: tile.have && tile.off ? Theme.amber : (tile.off ? Theme.red : Theme.mint);
+        drop-shadow-blur: 6 * UI.u;
+        drop-shadow-offset-y: 2 * UI.u;
+        drop-shadow-color: #00000059;
+        animate background { duration: 250ms; }
+        transform-rotation: tile.off && !tile.have ? 90deg : 0deg;
+        animate transform-rotation { duration: 300ms; easing: Ease.out; }
+        Icon {
+            size: 12 * UI.u;
+            weight: 3;
+            commands: tile.off && !tile.have ? Icons.x2 : Icons.check;
+            color: tile.have && tile.off ? #3b2b00 : (tile.off ? #fff : Theme.mint-ink);
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.up && e.button == PointerEventButton.left {
+                root.toggled(tile.index, e.modifiers.shift);
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- window
+
+export component AppWindow inherits Window {
+    no-frame: true;
+    background: transparent;
+    title: "Oval";
+    default-font-family: Theme.font;
+    preferred-width: 700px;
+    preferred-height: 700px;
+    min-width: 460px;
+    min-height: 460px;
+
+    // window chrome
+    callback drag();
+    callback resize-grip();
+    callback reset-size();
+    callback minimize();
+    callback quit();
+
+    // state from Rust
+    in-out property <string> tab: "link";
+    in-out property <string> mode: "video";
+    in property <string> version;
+    in property <[JobView]> link-jobs;
+    in property <[JobView]> live-jobs;
+    in property <bool> engine-ready: true;
+    in property <string> engine-message: "Preparando motor";
+    in property <float> engine-progress: -1;
+    in property <int> concurrency: 3;
+    in property <string> folder-name: "Oval";
+    in property <bool> has-done;
+    in property <string> q-link: "Máx";
+    in property <string> q-channel: "Máx";
+    in property <string> q-live: "Máx";
+    in property <string> q-track: "Auto";
+    in property <bool> show-track;
+    in property <string> compress-label: "Reducir video";
+    in property <bool> compress-busy;
+    in property <string> compress-status;
+    in-out property <string> link-text;
+    in-out property <string> channel-text;
+    in-out property <string> live-text;
+    in-out property <string> search-text;
+    in property <int> shake-link;
+    in property <int> shake-channel;
+    in property <int> shake-live;
+    // channel
+    in property <[Section]> sections;
+    in property <bool> sections-visible: true;
+    in-out property <string> section: "videos";
+    in property <[TileRow]> rows;
+    in property <int> row-count;
+    in property <bool> channel-filled;
+    in property <bool> channel-loading;
+    in property <string> count-lead;
+    in property <string> count-rest;
+    in property <int> selected;
+    in property <string> search-placeholder: "Buscar en el canal";
+    // menu
+    in property <[MenuItem]> menu-items;
+    in property <string> menu-title;
+    in-out property <bool> menu-open;
+    in-out property <string> menu-ctx;
+    // toast
+    in property <string> toast-text;
+    in property <bool> toast-bad;
+    in property <bool> toast-show;
+
+    callback set-tab(string);
+    callback set-mode(string);
+    callback submit-link(string);
+    callback submit-channel(string);
+    callback submit-live(string);
+    callback paste();
+    callback link-edited(string);
+    callback channel-edited(string);
+    callback pick-section(string);
+    callback search-edited(string);
+    callback select-all();
+    callback select-none();
+    callback tile-toggled(int, bool);
+    callback grid-scrolled(length, length);
+    callback download-selection();
+    callback open-menu(string);
+    callback menu-pick(string);
+    callback job-toggle(int);
+    callback job-cancel(int);
+    callback job-trash(int);
+    callback job-open(int);
+    callback open-folder();
+    callback change-folder();
+    callback clear-finished();
+    callback less();
+    callback more();
+    callback compress();
+    callback escape();
+    public function focus-tab-input() {
+        if tab == "link" { link-pill.focus-input(); }
+        else if tab == "channel" { channel-pill.focus-input(); }
+        else { live-pill.focus-input(); }
+    }
+
+    property <length> inset: 14px;
+    property <length> ow: root.width - 2 * inset;
+    property <length> oh: root.height - 2 * inset;
+    property <float> s: min(ow, oh) / 672px;
+    changed s => { UI.u = s * 1px; }
+    property <bool> shown;
+    init => { UI.u = s * 1px; shown = true; }
+
+    // ---- the oval: a real ellipse that follows the window ----
+    oval := Rectangle {
+        x: inset;
+        y: inset;
+        width: ow;
+        height: oh;
+        opacity: shown ? 1 : 0;
+        animate opacity { duration: 550ms; easing: Ease.out; }
+        transform-scale: shown ? 1 : 0.94;
+        animate transform-scale { duration: 550ms; easing: Ease.out; }
+
+        // soft shadow (0 4px 10px): a few widening translucent ellipses
+        for k in [5, 4, 3, 2, 1]: Path {
+            x: -k * 1px;
+            y: -k * 1px + 4px;
+            width: parent.width + 2 * k * 1px;
+            height: parent.height + 2 * k * 1px;
+            viewbox-width: self.width / 1px;
+            viewbox-height: self.height / 1px;
+            // An ellipse in the real size: a fixed viewbox would keep a circle.
+            commands: "M0 \{self.height / 2px}a\{self.width / 2px} \{self.height / 2px} 0 1 0 \{self.width / 1px} 0a\{self.width / 2px} \{self.height / 2px} 0 1 0 \{-self.width / 1px} 0z";
+            fill: Theme.shadow.with-alpha(0.09);
+            stroke-width: 0;
+        }
+        // body
+        Path {
+            width: parent.width;
+            height: parent.height;
+            viewbox-width: self.width / 1px;
+            viewbox-height: self.height / 1px;
+            // An ellipse in the real size: a fixed viewbox would keep a circle.
+            commands: "M0 \{self.height / 2px}a\{self.width / 2px} \{self.height / 2px} 0 1 0 \{self.width / 1px} 0a\{self.width / 2px} \{self.height / 2px} 0 1 0 \{-self.width / 1px} 0z";
+            fill: @radial-gradient(circle, Theme.bg1 0%, Theme.bg2 58%, Theme.bg3 100%);
+            stroke: Theme.line;
+            stroke-width: 1px;
+        }
+        // mint glow at the top (radial 70% 55% at 50% 0%)
+        Path {
+            width: parent.width;
+            height: parent.height;
+            viewbox-width: self.width / 1px;
+            viewbox-height: self.height / 1px;
+            // An ellipse in the real size: a fixed viewbox would keep a circle.
+            commands: "M0 \{self.height / 2px}a\{self.width / 2px} \{self.height / 2px} 0 1 0 \{self.width / 1px} 0a\{self.width / 2px} \{self.height / 2px} 0 1 0 \{-self.width / 1px} 0z";
+            fill: @linear-gradient(180deg, #3ddc9712 0%, transparent 38%);
+            stroke-width: 0;
+        }
+
+        // the whole oval drags the window (data-tauri-drag-region)
+        TouchArea {
+            pointer-event(e) => {
+                if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+                    root.menu-open = false;
+                    root.drag();
+                }
+            }
+        }
+
+        // ---- stage: 672 units, centered, scaled ----
+        stage := Rectangle {
+            x: (parent.width - 672 * UI.u) / 2;
+            y: (parent.height - 672 * UI.u) / 2;
+            width: 672 * UI.u;
+            height: 672 * UI.u;
+
+            // .bar
+            HorizontalLayout {
+                y: 36 * UI.u;
+                height: 30 * UI.u;
+                x: (parent.width - self.preferred-width) / 2;
+                width: self.preferred-width;
+                spacing: 26 * UI.u;
+                Dot { y: 4 * UI.u; glyph: Icons.min; clicked => { root.minimize(); } }
+                brand := Text {
+                    text: "oval";
+                    font-family: Theme.display;
+                    font-size: 15 * UI.u;
+                    font-weight: 600;
+                    letter-spacing: 0.32 * 15 * UI.u;
+                    color: Theme.text2;
+                    vertical-alignment: center;
+                    TouchArea {
+                        double-clicked => { root.reset-size(); }
+                        pointer-event(e) => {
+                            if e.kind == PointerEventKind.down && e.button == PointerEventButton.left { root.drag(); }
+                        }
+                    }
+                }
+                Dot { y: 4 * UI.u; glyph: Icons.close; danger: true; clicked => { root.quit(); } }
+            }
+
+            // .tabs with the sliding glider
+            tabs := Rectangle {
+                y: 84 * UI.u;
+                x: (parent.width - self.width) / 2;
+                width: 300 * UI.u;
+                height: 34 * UI.u;
+                border-radius: self.height / 2;
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: Theme.line;
+                property <int> idx: tab == "link" ? 0 : tab == "channel" ? 1 : 2;
+                property <length> cell: (self.width - 6 * UI.u) / 3;
+                Rectangle {
+                    x: 3 * UI.u + idx * cell;
+                    animate x { duration: 350ms; easing: Ease.out; }
+                    y: 3 * UI.u;
+                    width: cell;
+                    height: 28 * UI.u;
+                    border-radius: self.height / 2;
+                    background: Theme.surface3;
+                    border-width: 1px;
+                    border-color: Theme.line;
+                    drop-shadow-blur: 2 * UI.u;
+                    drop-shadow-offset-y: 1 * UI.u;
+                    drop-shadow-color: #00000040;
+                }
+                for t[i] in [{key: "link", label: "Enlace"}, {key: "channel", label: "Canal"}, {key: "live", label: "Directo"}]: Rectangle {
+                    x: 3 * UI.u + i * cell;
+                    y: 3 * UI.u;
+                    width: cell;
+                    height: 28 * UI.u;
+                    Text {
+                        text: t.label;
+                        font-size: 12.5 * UI.u;
+                        font-weight: 600;
+                        letter-spacing: 0.02 * 12.5 * UI.u;
+                        color: tab == t.key ? Theme.text : Theme.text3;
+                        animate color { duration: 250ms; }
+                    }
+                    Hover { clicked => { root.set-tab(t.key); } }
+                }
+            }
+
+            // ---------------- Enlace ----------------
+            view-link := Rectangle {
+                property <bool> on: tab == "link";
+                opacity: on ? 1 : 0;
+                animate opacity { duration: 300ms; easing: Ease.out; }
+                property <length> dy: on ? 0 : 6 * UI.u;
+                animate dy { duration: 400ms; easing: Ease.out; }
+                visible: self.opacity > 0.01;
+                link-pill := Pill {
+                    x: (parent.width - self.width) / 2;
+                    y: 136 * UI.u + parent.dy;
+                    icon: Icons.paste;
+                    icon-button: true;
+                    placeholder: "Pega un enlace y descarga";
+                    go-icon: Icons.down;
+                    text <=> root.link-text;
+                    shake-tick: root.shake-link;
+                    submitted => { root.submit-link(self.text); }
+                    icon-clicked => { root.paste(); }
+                    edited(t) => { root.link-edited(t); }
+                }
+                HorizontalLayout {
+                    y: 204 * UI.u + parent.dy;
+                    height: 32 * UI.u;
+                    x: (parent.width - self.preferred-width) / 2;
+                    width: self.preferred-width;
+                    spacing: 8 * UI.u;
+                    SegBox {
+                        y: 1 * UI.u;
+                        height: 32 * UI.u;
+                        SegButton { label: "MP4"; on: mode == "video"; clicked => { root.set-mode("video"); } }
+                        SegButton { label: "MP3"; on: mode == "audio"; clicked => { root.set-mode("audio"); } }
+                    }
+                    QChip { label: q-link; open: menu-open && menu-ctx == "link"; clicked => { root.open-menu("link"); } }
+                    if show-track: QChip { label: q-track; open: menu-open && menu-ctx == "track"; clicked => { root.open-menu("track"); } }
+                }
+                HorizontalLayout {
+                    y: 244 * UI.u + parent.dy;
+                    height: 32 * UI.u;
+                    x: (parent.width - self.preferred-width) / 2;
+                    width: self.preferred-width;
+                    Chip { label: compress-label; enabled: !compress-busy; clicked => { root.compress(); } }
+                }
+                if compress-status != "": Text {
+                    y: 282 * UI.u + parent.dy;
+                    x: (parent.width - self.width) / 2;
+                    width: 370 * UI.u;
+                    height: 34 * UI.u;
+                    text: compress-status;
+                    wrap: word-wrap;
+                    horizontal-alignment: center;
+                    font-size: 11 * UI.u;
+                    color: Theme.text2;
+                }
+                Queue {
+                    x: (parent.width - self.width) / 2;
+                    y: (compress-status != "" ? 334 : 286) * UI.u + parent.dy;
+                    height: (compress-status != "" ? 168 : 216) * UI.u;
+                    jobs: link-jobs;
+                    empty-text: "YouTube · Twitch · X · Instagram · TikTok · Facebook · y mil más";
+                    engine-ready: root.engine-ready;
+                    engine-message: root.engine-message;
+                    engine-progress: root.engine-progress;
+                    toggle(id) => { root.job-toggle(id); }
+                    cancel(id) => { root.job-cancel(id); }
+                    trash(id) => { root.job-trash(id); }
+                    open(id) => { root.job-open(id); }
+                }
+            }
+
+            // ---------------- Canal ----------------
+            view-channel := Rectangle {
+                property <bool> on: tab == "channel";
+                opacity: on ? 1 : 0;
+                animate opacity { duration: 300ms; easing: Ease.out; }
+                property <length> dy: on ? 0 : 6 * UI.u;
+                animate dy { duration: 400ms; easing: Ease.out; }
+                visible: self.opacity > 0.01;
+                channel-pill := Pill {
+                    x: (parent.width - self.width) / 2;
+                    y: 136 * UI.u + parent.dy;
+                    icon: Icons.grid;
+                    placeholder: "Canal, perfil o playlist (YouTube, Instagram, Kick, Twitch…)";
+                    go-icon: Icons.search;
+                    busy: channel-loading;
+                    text <=> root.channel-text;
+                    shake-tick: root.shake-channel;
+                    submitted => { root.submit-channel(self.text); }
+                    edited(t) => { root.channel-edited(t); }
+                }
+                // .ctools
+                Rectangle {
+                    y: 204 * UI.u + parent.dy;
+                    x: (parent.width - self.width) / 2;
+                    width: 540 * UI.u;
+                    height: 30 * UI.u;
+                    HorizontalLayout {
+                        padding-left: 4 * UI.u;
+                        padding-right: 4 * UI.u;
+                        alignment: space-between;
+                        SegBox {
+                            height: 30 * UI.u;
+                            opacity: sections-visible ? 1 : 0;
+                            for sec in sections: SegButton {
+                                small: true;
+                                label: sec.label;
+                                on: section == sec.key;
+                                clicked => { root.pick-section(sec.key); }
+                            }
+                        }
+                        // .csearch
+                        Rectangle {
+                            width: 196 * UI.u;
+                            height: 30 * UI.u;
+                            border-radius: self.height / 2;
+                            background: search.has-focus ? #7d73ff3d : Theme.violet;
+                            border-width: 1px;
+                            border-color: search.has-focus ? #9187ffbf : Theme.violet-line;
+                            animate background, border-color { duration: 200ms; }
+                            HorizontalLayout {
+                                padding-left: 10 * UI.u;
+                                padding-right: 11 * UI.u;
+                                spacing: 6 * UI.u;
+                                Icon {
+                                    y: (parent.height - self.height) / 2;
+                                    size: 14 * UI.u;
+                                    commands: Icons.search;
+                                    color: Theme.text2;
+                                }
+                                Rectangle {
+                                    horizontal-stretch: 1;
+                                    clip: true;
+                                    search := TextInput {
+                                        y: (parent.height - self.height) / 2;
+                                        width: parent.width;
+                                        text <=> root.search-text;
+                                        font-size: 12 * UI.u;
+                                        font-weight: 600;
+                                        color: Theme.text;
+                                        single-line: true;
+                                        edited => { root.search-edited(self.text); }
+                                        key-pressed(e) => {
+                                            if e.text == Key.Escape && self.text != "" {
+                                                self.text = "";
+                                                root.search-edited("");
+                                                return accept;
+                                            }
+                                            reject
+                                        }
+                                    }
+                                    if search.text == "": Text {
+                                        height: parent.height;
+                                        vertical-alignment: center;
+                                        text: search-placeholder;
+                                        font-size: 12 * UI.u;
+                                        font-weight: 500;
+                                        color: Theme.text3;
+                                    }
+                                }
+                                HorizontalLayout {
+                                    alignment: center;
+                                    Text {
+                                        vertical-alignment: center;
+                                        text: count-lead;
+                                        font-size: 11 * UI.u;
+                                        font-weight: 600;
+                                        color: Theme.text;
+                                    }
+                                    Text {
+                                        vertical-alignment: center;
+                                        text: count-rest;
+                                        font-size: 11 * UI.u;
+                                        font-weight: 600;
+                                        color: Theme.text3;
+                                    }
+                                }
+                            }
+                        }
+                        SegBox {
+                            height: 30 * UI.u;
+                            SegButton { small: true; label: "Todos"; clicked => { root.select-all(); } }
+                            SegButton { small: true; label: "Ninguno"; clicked => { root.select-none(); } }
+                        }
+                    }
+                }
+                // .grid-wrap, virtualized: Rust sends only the rows in view.
+                gw := Rectangle {
+                    y: 242 * UI.u + parent.dy;
+                    x: (parent.width - self.width) / 2;
+                    width: 560 * UI.u;
+                    height: 280 * UI.u;
+                    property <length> tile-w: (self.width - 28 * UI.u - 24 * UI.u) / 3;
+                    property <length> tile-h: self.tile-w * 9 / 16;
+                    property <length> row-h: self.tile-h + 12 * UI.u;
+                    if !channel-filled: Text {
+                        width: parent.width;
+                        height: parent.height;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        text: channel-loading ? "Buscando vídeos…" : "Carga una cuenta y toca las miniaturas que no quieras.";
+                        font-size: 12.5 * UI.u;
+                        color: Theme.text3;
+                    }
+                    grid := Flickable {
+                        viewport-height: row-count * parent.row-h + 44 * UI.u;
+                        changed viewport-y => { root.grid-scrolled(-self.viewport-y, parent.row-h); }
+                        changed height => { root.grid-scrolled(-self.viewport-y, parent.row-h); }
+                        for r in rows: Rectangle {
+                            x: 14 * UI.u;
+                            y: 10 * UI.u + r.row * gw.row-h;
+                            width: parent.width - 28 * UI.u;
+                            height: gw.tile-h;
+                            if r.a.used: Tile {
+                                x: 0;
+                                width: gw.tile-w;
+                                tile: r.a;
+                                toggled(i, s) => { root.tile-toggled(i, s); }
+                            }
+                            if r.b.used: Tile {
+                                x: gw.tile-w + 12 * UI.u;
+                                width: gw.tile-w;
+                                tile: r.b;
+                                toggled(i, s) => { root.tile-toggled(i, s); }
+                            }
+                            if r.c.used: Tile {
+                                x: 2 * (gw.tile-w + 12 * UI.u);
+                                width: gw.tile-w;
+                                tile: r.c;
+                                toggled(i, s) => { root.tile-toggled(i, s); }
+                            }
+                        }
+                    }
+                }
+                // channel footer
+                HorizontalLayout {
+                    y: 672 * UI.u - 60 * UI.u - 40 * UI.u + parent.dy;
+                    height: 40 * UI.u;
+                    x: (parent.width - self.preferred-width) / 2;
+                    width: self.preferred-width;
+                    spacing: 10 * UI.u;
+                    SegBox {
+                        y: 4 * UI.u;
+                        height: 32 * UI.u;
+                        SegButton { label: "MP4"; on: mode == "video"; clicked => { root.set-mode("video"); } }
+                        SegButton { label: "MP3"; on: mode == "audio"; clicked => { root.set-mode("audio"); } }
+                    }
+                    QChip { y: 4 * UI.u; label: q-channel; open: menu-open && menu-ctx == "channel"; clicked => { root.open-menu("channel"); } }
+                    // .cta
+                    Rectangle {
+                        height: 40 * UI.u;
+                        width: ct.preferred-width + 17 * UI.u + 17 * UI.u + 9 * UI.u + 22 * UI.u;
+                        border-radius: self.height / 2;
+                        background: Theme.mint;
+                        opacity: selected == 0 ? 0.35 : 1;
+                        drop-shadow-blur: selected == 0 ? 0 : 22 * UI.u;
+                        drop-shadow-offset-y: 8 * UI.u;
+                        drop-shadow-color: #3ddc9766;
+                        transform-scale: selected == 0 ? 1 : (cta.pressed ? 0.96 : (cta.has-hover ? 1.04 : 1));
+                        animate transform-scale { duration: 250ms; easing: Ease.out; }
+                        HorizontalLayout {
+                            padding-left: 17 * UI.u;
+                            padding-right: 22 * UI.u;
+                            spacing: 9 * UI.u;
+                            Icon {
+                                y: (parent.height - self.height) / 2;
+                                size: 17 * UI.u;
+                                weight: 2.2;
+                                commands: Icons.down;
+                                color: Theme.mint-ink;
+                            }
+                            ct := Text {
+                                vertical-alignment: center;
+                                text: "Descargar " + selected;
+                                font-size: 13 * UI.u;
+                                font-weight: 700;
+                                color: Theme.mint-ink;
+                            }
+                        }
+                        cta := TouchArea {
+                            enabled: selected > 0;
+                            mouse-cursor: selected > 0 ? pointer : default;
+                            clicked => { root.download-selection(); }
+                        }
+                    }
+                }
+            }
+
+            // ---------------- Directo ----------------
+            view-live := Rectangle {
+                property <bool> on: tab == "live";
+                opacity: on ? 1 : 0;
+                animate opacity { duration: 300ms; easing: Ease.out; }
+                property <length> dy: on ? 0 : 6 * UI.u;
+                animate dy { duration: 400ms; easing: Ease.out; }
+                visible: self.opacity > 0.01;
+                live-pill := Pill {
+                    x: (parent.width - self.width) / 2;
+                    y: 136 * UI.u + parent.dy;
+                    icon: Icons.live;
+                    icon-red: true;
+                    placeholder: "Directo de Twitch, Kick, YouTube, TikTok…";
+                    rec: true;
+                    text <=> root.live-text;
+                    shake-tick: root.shake-live;
+                    submitted => { root.submit-live(self.text); }
+                }
+                HorizontalLayout {
+                    y: 204 * UI.u + parent.dy;
+                    height: 32 * UI.u;
+                    x: (parent.width - self.preferred-width) / 2;
+                    width: self.preferred-width;
+                    spacing: 8 * UI.u;
+                    QChip { label: q-live; open: menu-open && menu-ctx == "live"; clicked => { root.open-menu("live"); } }
+                    Text {
+                        vertical-alignment: center;
+                        text: "Se guarda en MP4 al detener";
+                        font-size: 11.5 * UI.u;
+                        color: Theme.text3;
+                    }
+                }
+                Queue {
+                    x: (parent.width - self.width) / 2;
+                    y: 246 * UI.u + parent.dy;
+                    height: 254 * UI.u;
+                    jobs: live-jobs;
+                    empty-text: "Graba en tiempo real. Detén cuando quieras y queda guardado.";
+                    engine-ready: root.engine-ready;
+                    engine-message: root.engine-message;
+                    engine-progress: root.engine-progress;
+                    toggle(id) => { root.job-toggle(id); }
+                    cancel(id) => { root.job-cancel(id); }
+                    trash(id) => { root.job-trash(id); }
+                    open(id) => { root.job-open(id); }
+                }
+            }
+
+            // #foot-main (hidden on the channel tab)
+            HorizontalLayout {
+                y: 672 * UI.u - 60 * UI.u - 32 * UI.u;
+                height: 32 * UI.u;
+                x: (parent.width - self.preferred-width) / 2;
+                width: self.preferred-width;
+                spacing: 10 * UI.u;
+                opacity: tab == "channel" ? 0 : 1;
+                visible: self.opacity > 0.01;
+                animate opacity { duration: 300ms; }
+                // .split: folder + pencil
+                Rectangle {
+                    height: 32 * UI.u;
+                    width: fl.preferred-width + 26 * UI.u + 3 * UI.u;
+                    border-radius: self.height / 2;
+                    background: Theme.surface;
+                    border-width: 1px;
+                    border-color: Theme.line;
+                    HorizontalLayout {
+                        fl := Rectangle {
+                            width: min(190 * UI.u, fn.preferred-width + 15 * UI.u + 8 * UI.u + 21 * UI.u);
+                            border-radius: self.height / 2;
+                            background: fa.has-hover ? Theme.surface3 : transparent;
+                            HorizontalLayout {
+                                padding-left: 11 * UI.u;
+                                padding-right: 10 * UI.u;
+                                spacing: 8 * UI.u;
+                                Icon {
+                                    y: (parent.height - self.height) / 2;
+                                    size: 15 * UI.u;
+                                    commands: Icons.folder;
+                                    color: fn.color;
+                                }
+                                fn := Text {
+                                    vertical-alignment: center;
+                                    text: folder-name;
+                                    overflow: elide;
+                                    font-size: 12 * UI.u;
+                                    font-weight: 600;
+                                    color: fa.has-hover ? Theme.text : Theme.text2;
+                                }
+                            }
+                            fa := Hover { clicked => { root.open-folder(); } }
+                        }
+                        Rectangle {
+                            width: 26 * UI.u;
+                            height: 26 * UI.u;
+                            y: 3 * UI.u;
+                            border-radius: self.width / 2;
+                            background: pa.has-hover ? Theme.surface3 : Theme.surface;
+                            Icon { size: 13 * UI.u; commands: Icons.pencil; color: pa.has-hover ? Theme.text : Theme.text3; }
+                            pa := Hover { clicked => { root.change-folder(); } }
+                        }
+                    }
+                }
+                if has-done: Rectangle {
+                    width: 32 * UI.u;
+                    height: 32 * UI.u;
+                    border-radius: self.width / 2;
+                    background: ca.has-hover ? Theme.surface3 : Theme.surface;
+                    border-width: 1px;
+                    border-color: Theme.line;
+                    Icon { size: 15 * UI.u; commands: Icons.clear; color: ca.has-hover ? Theme.text : Theme.text2; }
+                    ca := Hover { clicked => { root.clear-finished(); } }
+                }
+                // .stepper
+                Rectangle {
+                    height: 32 * UI.u;
+                    width: sl.preferred-width;
+                    border-radius: self.height / 2;
+                    background: Theme.surface;
+                    border-width: 1px;
+                    border-color: Theme.line;
+                    sl := HorizontalLayout {
+                        padding: 3 * UI.u;
+                        Rectangle {
+                            width: 26 * UI.u;
+                            height: 26 * UI.u;
+                            border-radius: self.width / 2;
+                            background: la.has-hover ? Theme.surface3 : transparent;
+                            Text { text: "−"; font-size: 15 * UI.u; color: la.has-hover ? Theme.text : Theme.text2; }
+                            la := Hover { clicked => { root.less(); } }
+                        }
+                        Text {
+                            vertical-alignment: center;
+                            horizontal-alignment: center;
+                            min-width: 18 * UI.u;
+                            text: concurrency;
+                            font-size: 13 * UI.u;
+                            font-weight: 700;
+                            color: Theme.text;
+                        }
+                        Rectangle {
+                            width: 26 * UI.u;
+                            height: 26 * UI.u;
+                            border-radius: self.width / 2;
+                            background: ma.has-hover ? Theme.surface3 : transparent;
+                            Text { text: "+"; font-size: 15 * UI.u; color: ma.has-hover ? Theme.text : Theme.text2; }
+                            ma := Hover { clicked => { root.more(); } }
+                        }
+                        Text {
+                            vertical-alignment: center;
+                            text: "a la vez";
+                            font-size: 11.5 * UI.u;
+                            color: Theme.text3;
+                        }
+                        Rectangle { width: 10 * UI.u; }
+                    }
+                }
+            }
+
+            // .version
+            Text {
+                y: 672 * UI.u - 28 * UI.u - self.height;
+                x: (parent.width - self.width) / 2;
+                text: version;
+                font-size: 10 * UI.u;
+                color: Theme.text2;
+            }
+
+            // .toast
+            Rectangle {
+                property <length> w: min(420 * UI.u, tt.preferred-width + 32 * UI.u);
+                x: (parent.width - self.w) / 2;
+                width: self.w;
+                height: 31 * UI.u;
+                y: 672 * UI.u - 116 * UI.u - self.height + (toast-show ? 0 : 8 * UI.u);
+                animate y { duration: 350ms; easing: Ease.out; }
+                opacity: toast-show ? 1 : 0;
+                animate opacity { duration: 300ms; }
+                border-radius: self.height / 2;
+                background: Theme.dark ? #2e2e38f2 : #ffffffee;
+                border-width: 1px;
+                border-color: Theme.line2;
+                drop-shadow-blur: 30 * UI.u;
+                drop-shadow-offset-y: 10 * UI.u;
+                drop-shadow-color: Theme.shadow;
+                tt := Text {
+                    width: parent.width - 32 * UI.u;
+                    text: toast-text;
+                    overflow: elide;
+                    horizontal-alignment: center;
+                    font-size: 12 * UI.u;
+                    font-weight: 600;
+                    color: toast-bad ? Theme.red : Theme.text;
+                }
+            }
+
+            // .menu (quality / audio track)
+            if menu-open: Rectangle {
+                // click outside closes
+                x: -stage.x - oval.x;
+                y: -stage.y - oval.y;
+                width: root.width;
+                height: root.height;
+                TouchArea { clicked => { root.menu-open = false; } }
+            }
+            if menu-open: menu := Rectangle {
+                property <length> mw: max(150 * UI.u, 230 * UI.u);
+                property <bool> above: root.menu-ctx == "channel";
+                property <length> anchor-y: root.menu-ctx == "channel" ? 572 * UI.u : 204 * UI.u + 32 * UI.u;
+                width: mw;
+                height: ml.preferred-height;
+                x: (parent.width - self.width) / 2;
+                y: above ? anchor-y - self.height - 8 * UI.u : anchor-y + 8 * UI.u;
+                border-radius: 22 * UI.u;
+                background: Theme.bg1.with-alpha(0.97);
+                border-width: 1px;
+                border-color: Theme.line2;
+                drop-shadow-blur: 40 * UI.u;
+                drop-shadow-offset-y: 18 * UI.u;
+                drop-shadow-color: Theme.shadow;
+                property <bool> in-anim;
+                init => { in-anim = true; }
+                opacity: in-anim ? 1 : 0;
+                animate opacity { duration: 280ms; easing: Ease.out; }
+                TouchArea { }
+                ml := VerticalLayout {
+                    padding: 6 * UI.u;
+                    Text {
+                        height: 26 * UI.u;
+                        x: 12 * UI.u;
+                        vertical-alignment: center;
+                        text: menu-title;
+                        font-size: 10.5 * UI.u;
+                        font-weight: 700;
+                        letter-spacing: 0.08 * 10.5 * UI.u;
+                        color: Theme.text3;
+                    }
+                    for m in menu-items: Rectangle {
+                        height: (m.value == "light" ? 44 : 32) * UI.u;
+                        border-radius: 16 * UI.u;
+                        background: mi.has-hover ? Theme.surface2 : transparent;
+                        HorizontalLayout {
+                            padding-left: 14 * UI.u;
+                            padding-right: 10 * UI.u;
+                            spacing: 8 * UI.u;
+                            VerticalLayout {
+                                alignment: center;
+                                horizontal-stretch: 1;
+                                HorizontalLayout {
+                                    spacing: 5 * UI.u;
+                                    Text {
+                                        text: m.label;
+                                        font-size: 12.5 * UI.u;
+                                        font-weight: 600;
+                                        color: m.on || mi.has-hover ? Theme.text : Theme.text2;
+                                    }
+                                    if m.note != "" && m.value != "light": Text {
+                                        vertical-alignment: center;
+                                        text: m.note;
+                                        font-size: 10.5 * UI.u;
+                                        font-weight: 600;
+                                        color: Theme.text3;
+                                    }
+                                }
+                                if m.value == "light": Text {
+                                    text: m.note;
+                                    font-size: 10 * UI.u;
+                                    font-weight: 600;
+                                    color: Theme.text3;
+                                }
+                            }
+                            Icon {
+                                y: (parent.height - self.height) / 2;
+                                size: 16 * UI.u;
+                                commands: Icons.check;
+                                color: Theme.mint;
+                                opacity: m.on ? 1 : 0;
+                            }
+                        }
+                        mi := Hover { clicked => { root.menu-pick(m.value); } }
+                    }
+                }
+            }
+        }
+
+        // .grip: shown while the pointer is over the oval
+        Rectangle {
+            x: parent.width * 0.825 - 12 * UI.u;
+            y: parent.height * 0.825 - 12 * UI.u;
+            width: 24 * UI.u;
+            height: 24 * UI.u;
+            border-radius: self.width / 2;
+            background: ga.has-hover ? Theme.surface3 : transparent;
+            opacity: ga.has-hover ? 1 : 0.55;
+            animate opacity { duration: 300ms; }
+            Icon { size: 14 * UI.u; weight: 1.6 * 24 / 16; commands: Icons.grip; color: ga.has-hover ? Theme.text : Theme.text3; }
+            ga := TouchArea {
+                mouse-cursor: nwse-resize;
+                pointer-event(e) => {
+                    if e.kind == PointerEventKind.down && e.button == PointerEventButton.left { root.resize-grip(); }
+                }
+            }
+        }
+    }
+
+    // keyboard: Esc closes the menu; Ctrl+V focuses the active field
+    FocusScope {
+        x: 0;
+        width: 0;
+        height: 0;
+        key-pressed(e) => {
+            if e.text == Key.Escape { root.menu-open = false; root.escape(); return accept; }
+            if e.modifiers.control && (e.text == "v" || e.text == "V") { root.focus-tab-input(); return reject; }
+            reject
+        }
+    }
+}

@@ -1,0 +1,175 @@
+// Proof of concept: Oval's circular window, tab glider and title dots,
+// using the values from ui/style.css (dark palette).
+
+global Theme {
+    out property <color> bg1: #24242c;
+    out property <color> bg2: #15151a;
+    out property <color> bg3: #0d0d10;
+    out property <color> text: #f2f2f5;
+    out property <color> muted: #f2f2f580;
+    out property <color> mint: #3ddc97;
+    out property <color> red: #ff5d6c;
+    out property <color> line: #ffffff14;
+    out property <color> surface2: #ffffff0f;
+    out property <color> surface3: #ffffff1a;
+    out property <duration> tab-time: 350ms;
+}
+
+component Dot inherits Rectangle {
+    in property <string> glyph;
+    in property <bool> danger;
+    callback clicked;
+    width: 22px * root.s;
+    height: self.width;
+    in property <float> s: 1;
+    border-radius: self.width / 2;
+    background: ta.has-hover ? (danger ? Theme.red : Theme.surface3) : Theme.surface2;
+    animate background { duration: 150ms; }
+    transform-scale: ta.pressed ? 0.9 : 1;
+    animate transform-scale { duration: 120ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+    Text {
+        text: glyph;
+        color: ta.has-hover && danger ? white : Theme.muted;
+        font-size: 11px * root.s;
+    }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+component Tabs inherits Rectangle {
+    in property <float> s: 1;
+    in-out property <int> current: 0;
+    width: 300px * s;
+    height: 34px * s;
+    border-radius: self.height / 2;
+    background: Theme.surface2;
+    border-width: 1px;
+    border-color: Theme.line;
+
+    glider := Rectangle {
+        x: 3px * s + current * (parent.width - 6px * s) / 3;
+        animate x { duration: Theme.tab-time; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+        y: 3px * s;
+        width: (parent.width - 6px * s) / 3;
+        height: parent.height - 6px * s;
+        border-radius: self.height / 2;
+        background: Theme.surface3;
+    }
+
+    for label[i] in ["Enlace", "Canal", "Directo"]: Rectangle {
+        x: 3px * s + i * (parent.width - 6px * s) / 3;
+        y: 3px * s;
+        width: (parent.width - 6px * s) / 3;
+        height: parent.height - 6px * s;
+        Text {
+            text: label;
+            font-size: 12.5px * s;
+            font-weight: 600;
+            color: current == i ? Theme.text : Theme.muted;
+            animate color { duration: 250ms; }
+        }
+        TouchArea { clicked => { current = i; } }
+    }
+}
+
+export component AppWindow inherits Window {
+    no-frame: true;
+    background: transparent;
+    title: "Oval";
+    preferred-width: 700px;
+    preferred-height: 700px;
+    min-width: 460px;
+    min-height: 460px;
+
+    callback drag();
+    callback resize-grip();
+    callback reset-size();
+    callback minimize();
+    callback close();
+    in-out property <int> tab: 0;
+    property <length> inset: 14px;
+    property <length> d: min(self.width, self.height) - 2 * inset;
+    property <float> s: d / 672px;
+    property <bool> shown: false;
+    init => { shown = true; }
+
+    oval := Rectangle {
+        x: (parent.width - d) / 2;
+        y: (parent.height - d) / 2;
+        width: d;
+        height: d;
+        border-radius: d / 2;
+        background: @radial-gradient(circle, Theme.bg1 0%, Theme.bg2 70%, Theme.bg3 100%);
+        border-width: 1px;
+        border-color: Theme.line;
+        drop-shadow-blur: 12px;
+        drop-shadow-color: #0000006b;
+        opacity: shown ? 1 : 0;
+        animate opacity { duration: 550ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+        transform-scale: shown ? 1 : 0.94;
+        animate transform-scale { duration: 550ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+
+        TouchArea {
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                    root.drag();
+                }
+            }
+        }
+
+        bar := HorizontalLayout {
+            y: 40px * s;
+            height: 22px * s;
+            alignment: center;
+            spacing: 40px * s;
+            Dot { s: s; glyph: "–"; clicked => { root.minimize(); } }
+            brand := Text {
+                text: "oval";
+                color: Theme.muted;
+                font-size: 15px * s;
+                font-weight: 600;
+                letter-spacing: 0.32 * 15px * s;
+                vertical-alignment: center;
+                TouchArea {
+                    double-clicked => { root.reset-size(); }
+                    pointer-event(e) => {
+                        if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                            root.drag();
+                        }
+                    }
+                }
+            }
+            Dot { s: s; glyph: "×"; danger: true; clicked => { root.close(); } }
+        }
+
+        Tabs {
+            s: s;
+            x: (parent.width - self.width) / 2;
+            y: 80px * s;
+            current <=> root.tab;
+        }
+
+        Text {
+            y: parent.height / 2 - 10px * s;
+            x: (parent.width - self.width) / 2;
+            text: tab == 0 ? "Pega un enlace" : tab == 1 ? "Canal o playlist" : "Directo";
+            color: Theme.muted;
+            font-size: 13px * s;
+        }
+
+        grip := Rectangle {
+            x: parent.width * 0.825 - 12px * s;
+            y: parent.height * 0.825 - 12px * s;
+            width: 24px * s;
+            height: 24px * s;
+            border-radius: self.width / 2;
+            background: gta.has-hover ? Theme.surface3 : transparent;
+            Text { text: "⤡"; color: Theme.muted; font-size: 12px * s; }
+            gta := TouchArea {
+                mouse-cursor: nwse-resize;
+                pointer-event(e) => {
+                    if (e.kind == PointerEventKind.down) { root.resize-grip(); }
+                }
+            }
+        }
+    }
+}

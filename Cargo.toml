@@ -68,3 +68,7 @@ lto = true
 opt-level = "s"
 panic = "abort"
 strip = true
+
+# Oval Next compiles the shared engine files with this cfg set.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(oval_next)'] }
