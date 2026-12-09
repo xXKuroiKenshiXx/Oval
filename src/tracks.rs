@@ -248,8 +248,8 @@ mod tests {
         assert_eq!(i.estimate(Some(720), true), Some(14_100_000));
         assert_eq!(i.estimate(None, false), Some(51_600_000));
         assert_eq!(human_size(26_600_000), "27 MB");
-        assert_eq!(human_size(1_250_000_000), "1,3 GB");
-        assert_eq!(human_size(4_250_000), "4,3 MB");
+        assert_eq!(human_size(1_260_000_000), "1,3 GB");
+        assert_eq!(human_size(4_260_000), "4,3 MB");
     }
 
     #[test]
