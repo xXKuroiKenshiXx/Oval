@@ -567,11 +567,13 @@ impl Ctl {
                 self.render_job(id);
                 if done_now {
                     self.refresh_disk_soon();
+                    self.save_history();
                 }
             }
             "job-removed" => {
                 if let Some(id) = v.as_u64() {
                     self.remove_job(id);
+                    self.save_history();
                 }
             }
             "engine" => {
@@ -1198,6 +1200,17 @@ impl Ctl {
         });
     }
 
+    /// Finished downloads survive a restart (the list is the history).
+    fn save_history(&self) {
+        let past = self.app.state::<Queue>().past();
+        if let (Some(f), Ok(json)) = (history_file(), serde_json::to_vec(&past)) {
+            let tmp = f.with_extension("tmp");
+            if std::fs::write(&tmp, json).is_ok() {
+                let _ = std::fs::rename(&tmp, &f);
+            }
+        }
+    }
+
     /// Oval or regular window, from Settings.
     fn apply_style(&self) {
         if let Some(ui) = self.ui() {
@@ -1686,6 +1699,10 @@ fn icon_path(name: &str) -> &'static str {
     }
 }
 
+fn history_file() -> Option<PathBuf> {
+    prefs_file().map(|f| f.with_file_name("history.json"))
+}
+
 fn clipboard_text() -> Option<String> {
     arboard::Clipboard::new().ok()?.get_text().ok()
 }
@@ -1783,6 +1800,11 @@ pub fn run(guard: crate::instance::Guard) -> Result<(), String> {
         c.render_folder();
         c.sync_channel_tools();
         c.render_count();
+        let past: Vec<crate::downloads::Past> = history_file()
+            .and_then(|f| std::fs::read(f).ok())
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default();
+        c.app.state::<Queue>().restore(&c.app, past);
         for j in c.app.state::<Queue>().list() {
             if let Ok(v) = serde_json::to_value(&j) {
                 c.on_event("job", v);
@@ -2021,9 +2043,10 @@ fn wire(ui: &AppWindow) {
     });
     ui.on_job_cancel(|id| with(move |c| c.app.state::<Queue>().cancel(&c.app, id as u64)));
     ui.on_job_trash(|id| {
+        // The bin deletes the file; the x only takes it off the list.
         with(move |c| match c.app.state::<Queue>().delete_file(&c.app, id as u64) {
             Ok(()) => {
-                c.toast("Vídeo enviado a la papelera", false);
+                c.toast("Video enviado a la papelera", false);
                 c.mark_downloaded(false);
             }
             Err(e) => c.toast(e, true),

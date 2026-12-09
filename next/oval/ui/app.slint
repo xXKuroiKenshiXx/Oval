@@ -547,7 +547,7 @@ component Item inherits Rectangle {
     }
     HorizontalLayout {
         padding-left: 9 * UI.u;
-        padding-right: 8 * UI.u;
+        padding-right: 3 * UI.u;
         spacing: 14 * UI.u;
         Ring {
             y: (parent.height - self.height) / 2;
@@ -615,8 +615,8 @@ component Item inherits Rectangle {
             }
         }
         HorizontalLayout {
-            spacing: 6 * UI.u;
-            alignment: center;
+            spacing: 2 * UI.u;
+            alignment: end;
             if job.status != "done": Act {
                 y: (parent.height - self.height) / 2;
                 icon: job.icon == "pause" ? Icons.pause : job.icon == "play" ? Icons.play : job.icon == "stop" ? Icons.stop : Icons.retry;
@@ -1190,14 +1190,14 @@ export component AppWindow inherits Window {
                     height: 32 * UI.u;
                     x: (parent.width - self.preferred-width) / 2;
                     width: self.preferred-width;
+                    spacing: 12 * UI.u;
                     Chip { label: compress-label; enabled: !compress-busy; clicked => { root.compress(); } }
-                }
-                if size-hint != "" && mode == "video": Text {
-                    y: 286 * UI.u + parent.dy;
-                    x: (parent.width - self.width) / 2;
-                    text: size-hint;
-                    font-size: 11.5 * UI.u;
-                    color: Theme.text3;
+                    if size-hint != "" && mode == "video": Text {
+                        vertical-alignment: center;
+                        text: size-hint;
+                        font-size: 11.5 * UI.u;
+                        color: Theme.text3;
+                    }
                 }
                 if compress-status != "": Text {
                     y: 282 * UI.u + parent.dy;

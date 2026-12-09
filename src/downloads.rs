@@ -44,6 +44,16 @@ impl Status {
     }
 }
 
+/// A finished download as saved in the history file.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Past {
+    pub url: String,
+    pub mode: Mode,
+    pub title: String,
+    pub thumbnail: Option<String>,
+    pub path: Option<String>,
+}
+
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Job {
@@ -379,6 +389,77 @@ impl Queue {
             }
             keep
         });
+    }
+
+    /// Finished downloads, kept as a history between launches.
+    pub fn past(&self) -> Vec<Past> {
+        self.jobs
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|j| j.status == Status::Done)
+            .map(|j| Past {
+                url: j.url.clone(),
+                mode: j.mode,
+                title: j.title.clone(),
+                thumbnail: j.thumbnail.clone(),
+                path: j.path.clone(),
+            })
+            .collect()
+    }
+
+    /// Puts a saved history back on the list, as finished downloads.
+    pub fn restore(&self, app: &AppHandle, items: Vec<Past>) {
+        let mut jobs = self.jobs.lock().unwrap();
+        let mut next = self.next_id.lock().unwrap();
+        for p in items {
+            *next += 1;
+            let dir = p.path.as_deref().and_then(|x| Path::new(x).parent()).map(Path::to_path_buf).unwrap_or_default();
+            let job = Job {
+                id: *next,
+                url: p.url,
+                mode: p.mode,
+                quality: None,
+                audio: None,
+                title: p.title,
+                thumbnail: p.thumbnail,
+                status: Status::Done,
+                progress: 1.0,
+                downloaded: 0.0,
+                total: 0.0,
+                speed: 0.0,
+                eta: None,
+                error: None,
+                path: p.path,
+                live: false,
+                elapsed: 0.0,
+                section: None,
+                precise: false,
+                enhance: None,
+                stage: None,
+                dir,
+                stopping: false,
+                raw: None,
+                stem: None,
+                pid: None,
+                parts: 1,
+                parts_done: 1,
+                run: 0,
+                retried: false,
+            };
+            emit_job(app, &job);
+            jobs.push(job);
+        }
+    }
+
+    /// Takes a finished download off the list; the file stays on disk.
+    pub fn forget(&self, app: &AppHandle, id: u64) {
+        let mut jobs = self.jobs.lock().unwrap();
+        let before = jobs.len();
+        jobs.retain(|j| !(j.id == id && j.status == Status::Done));
+        if jobs.len() != before {
+            let _ = app.emit("job-removed", id);
+        }
     }
 
     pub fn path_of(&self, id: u64) -> Option<PathBuf> {
