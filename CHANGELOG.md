@@ -10,6 +10,7 @@
 - Pages yt-dlp does not know are searched for their video address.
 - Instagram and X profile listing through gallery-dl (installed on consent, needs your cookies).
 - Illustration in the AI notice; the search button pulses instead of spinning.
+- Channel videos start unselected, with a neutral look until picked; more room beside the row buttons.
 
 ### Oval Next (0.6.0, rama oval-next, en pruebas)
 - App nativa en Rust + Slint, sin WebView: ~93 MB de RAM en reposo frente a ~374 MB de 0.5.5, ventana en ~0,2 s.

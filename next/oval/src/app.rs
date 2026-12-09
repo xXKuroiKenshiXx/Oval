@@ -1413,7 +1413,8 @@ impl Ctl {
             .and_then(|e| serde_json::from_value(e).ok())
             .unwrap_or_default();
         let first = self.channel.entries.len();
-        self.channel.entries.extend(entries);
+        // Nothing starts selected: the user picks.
+        self.channel.entries.extend(entries.into_iter().map(|e| Entry { off: true, ..e }));
         if self.channel.disk.is_some() {
             for i in first..self.channel.entries.len() {
                 self.apply_disk(i);

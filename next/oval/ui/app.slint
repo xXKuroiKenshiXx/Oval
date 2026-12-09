@@ -550,7 +550,7 @@ component Item inherits Rectangle {
     }
     HorizontalLayout {
         padding-left: 9 * UI.u;
-        padding-right: 3 * UI.u;
+        padding-right: 11 * UI.u;
         spacing: 14 * UI.u;
         Ring {
             y: (parent.height - self.height) / 2;
@@ -746,7 +746,7 @@ component Tile inherits Rectangle {
     clip: false;
     opacity: shown ? 1 : 0;
     animate opacity { duration: 400ms; easing: Ease.out; }
-    property <color> ring: tile.have ? Theme.amber : (tile.off ? Theme.red : Theme.mint);
+    property <color> ring: !tile.off ? Theme.mint : (tile.have ? Theme.amber : transparent);
     transform-scale: ta.pressed ? 0.97 : 1;
     animate transform-scale { duration: 250ms; easing: Ease.out; }
     property <length> lift: ta.has-hover ? -2 * UI.u : 0;
@@ -777,8 +777,6 @@ component Tile inherits Rectangle {
             height: parent.height;
             source: tile.thumb;
             image-fit: cover;
-            opacity: tile.off ? (tile.have ? 0.62 : 0.55) : 1;
-            colorize: tile.off && !tile.have ? #7a7a7a : transparent;
         }
         if !tile.has-thumb: Path {
             y: parent.height * 0.4 - self.height / 2;
@@ -791,8 +789,6 @@ component Tile inherits Rectangle {
         }
         // .shade
         Rectangle { background: @linear-gradient(180deg, transparent 45%, #000000bf 100%); }
-        if tile.off && !tile.have: Rectangle { background: Theme.red-soft; }
-        if tile.off && tile.have: Rectangle { background: #ffc8611a; }
         if tile.dur != "": Rectangle {
             x: 7 * UI.u;
             y: 7 * UI.u;
@@ -844,18 +840,18 @@ component Tile inherits Rectangle {
         width: 20 * UI.u;
         height: self.width;
         border-radius: self.width / 2;
-        background: tile.have && tile.off ? Theme.amber : (tile.off ? Theme.red : Theme.mint);
+        background: !tile.off ? Theme.mint : (tile.have ? Theme.amber : #00000066);
+        border-width: tile.off && !tile.have ? 1.5 * UI.u : 0;
+        border-color: #ffffffb0;
         drop-shadow-blur: 6 * UI.u;
         drop-shadow-offset-y: 2 * UI.u;
         drop-shadow-color: #00000059;
         animate background { duration: 250ms; }
-        transform-rotation: tile.off && !tile.have ? 90deg : 0deg;
-        animate transform-rotation { duration: 300ms; easing: Ease.out; }
-        Icon {
+        if !tile.off || tile.have: Icon {
             size: 12 * UI.u;
             weight: 3;
-            commands: tile.off && !tile.have ? Icons.x2 : Icons.check;
-            color: tile.have && tile.off ? #3b2b00 : (tile.off ? #fff : Theme.mint-ink);
+            commands: Icons.check;
+            color: tile.off ? #3b2b00 : Theme.mint-ink;
         }
     }
     ta := TouchArea {
@@ -1369,7 +1365,7 @@ export component AppWindow inherits Window {
                         height: parent.height;
                         horizontal-alignment: center;
                         vertical-alignment: center;
-                        text: channel-loading ? "Buscando vídeos…" : "Carga una cuenta y toca las miniaturas que no quieras.";
+                        text: channel-loading ? "Buscando vídeos…" : "Carga una cuenta y toca los videos que quieras descargar.";
                         font-size: 12.5 * UI.u;
                         color: Theme.text3;
                     }
@@ -1440,7 +1436,7 @@ export component AppWindow inherits Window {
                             }
                             ct := Text {
                                 vertical-alignment: center;
-                                text: "Descargar " + selected;
+                                text: selected == 0 ? "Elige videos" : "Descargar " + selected;
                                 font-size: 13 * UI.u;
                                 font-weight: 700;
                                 color: Theme.mint-ink;
