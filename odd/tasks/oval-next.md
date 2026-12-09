@@ -13,13 +13,18 @@ Branch: oval-next. Delivery: ask-on-risk. Runner: cargo test (new crates under n
 - S9: "No destruir la aplicación actual." Old app stays buildable until replaced.
 
 ## Tasks
-- T1 S3 inline: Slint PoC oval window (transparency, shape, click-through, tab glider) — in progress
-- T2 S3 inline: Iced PoC same checks, compare RAM/startup
-- T3 S4 inline: extract engine crate (downloads/tools/engine) without Tauri
-- T4 S2 inline: full UI port
-- T5..: per pasted spec stages 5-10
+- T1 S3 inline: Slint PoC — done (a30a4a8)
+- T2 S3 inline: Iced PoC, Slint chosen — done (a30a4a8)
+- T3 S4 inline: engine reused via oval-host shim — done (a30a4a8)
+- T4 S2 inline: full UI port, elliptical window, E2E — done (a30a4a8)
+- T5 inline: containers, audio formats, cookies.txt — done (915b1a9)
+- T6 pending: performance profiles + global connection cap
+- T7 pending: engine download hashes, bridge token, streamed archives (audit 2-7)
+- T8 pending: download-speed benchmarks 1/3/8 parallel vs 0.5.5; Linux build check
+- T9 pending: Instagram profile listing (blocked: yt-dlp 2026.12.06 marks instagram:user broken)
 
 ## Log
 - L1 (2026-12-09): user pasted the full "PROYECTO: OVAL NEXT" spec (stages 1-10, sections 1-20).
 - L2 (2026-12-09): Stage 1 done: docs/next/audit.md, docs/next/baseline.md.
 - L3 (2026-12-09): user: "okey arranca hacer el nuevo oval 0.6 creo"
+- L4 2026-12-09: user: "hace todo proba todo y que funcione todas las funciones … y que el ovalo sea un ovalo". Ellipse verified at 1000x600 (screenshot) and click-through follows it. Release: 13.8 MB exe, 93 MB WS idle vs 374 MB for 0.5.5, window in 189 ms. E2E: tabs, link download, menu, channel grid (138 Blender Studio videos, virtualized scroll), resize reset, click-through all pass.

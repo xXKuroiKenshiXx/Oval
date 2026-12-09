@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Oval Next (0.6.0, rama oval-next, en pruebas)
+- App nativa en Rust + Slint, sin WebView: ~93 MB de RAM en reposo frente a ~374 MB de 0.5.5, ventana en ~0,2 s.
+- El óvalo es una elipse real que se estira con la ventana; los clics fuera de ella pasan a lo de atrás.
+- El tamaño guardado nunca es el de minimizado: se acabó la ventana invisible de 0.5.x.
+- Formatos MKV y WebM; audio M4A, Opus, WAV y FLAC (sin pérdida desde la fuente, no la mejoran).
+- Importar cookies.txt para sitios que piden sesión. Oval no pide ni guarda contraseñas.
+- Limitación: listar perfiles de Instagram depende de yt-dlp, que hoy lo marca como roto.
+
 ## [0.5.5] - 2026-11-30
 
 ### Fixed
