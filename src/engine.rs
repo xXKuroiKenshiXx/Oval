@@ -139,6 +139,9 @@ pub async fn ytdlp(app: &AppHandle, args: Vec<String>) -> Result<Task, String> {
         cmd.arg("--js-runtimes")
             .arg(format!("deno:{}", deno.display()));
     }
+    if let Some(c) = crate::settings::get(app).cookies.filter(|c| c.is_file()) {
+        cmd.arg("--cookies").arg(c);
+    }
     cmd.args(&args)
         .env("PYTHONIOENCODING", "utf-8")
         .env("PYTHONUTF8", "1")

@@ -592,6 +592,11 @@ async fn run_job(app: &AppHandle, id: u64, run: u64) -> Result<(), String> {
         Mode::Audio => audio_args(quality.as_deref()),
     };
     let mut extra = extra;
+    #[cfg(not(target_os = "ios"))]
+    if !live {
+        let s = settings::get(app);
+        apply_formats(&mut extra, mode, &s.container, &s.audio_format);
+    }
     if let (Some(lang), false) = (audio.as_deref(), live) {
         if let Some(i) = extra.iter().position(|a| a == "-f") {
             extra[i + 1] = crate::tracks::with_language(&extra[i + 1], lang);
@@ -715,6 +720,43 @@ fn clip_args(args: &mut Vec<String>, section: Section, precise: bool) {
     args.push(format!("*{:.3}-{:.3}", section.start, section.end));
     if precise {
         args.push("--force-keyframes-at-cuts".into());
+    }
+}
+
+/// Swaps in the container / audio format the user picked. MKV takes any
+/// codec, so nothing is re-encoded; WebM prefers VP9/AV1 + Opus. WAV and FLAC
+/// are lossless containers around what the site sent: they never add quality.
+#[cfg(not(target_os = "ios"))]
+fn apply_formats(args: &mut [String], mode: Mode, container: &str, audio: &str) {
+    let set = |args: &mut [String], flag: &str, v: &str| {
+        if let Some(i) = args.iter().position(|a| a == flag) {
+            if let Some(slot) = args.get_mut(i + 1) {
+                *slot = v.to_string();
+            }
+        }
+    };
+    match mode {
+        Mode::Video => match container {
+            "mkv" => {
+                set(args, "--merge-output-format", "mkv");
+                set(args, "--remux-video", "avi>mkv/flv>mkv/mov>mkv/mp4>mkv/webm>mkv");
+            }
+            "webm" => {
+                set(args, "--merge-output-format", "webm");
+                set(args, "--remux-video", "mkv>webm/mp4>webm");
+                if let Some(i) = args.iter().position(|a| a == "-S") {
+                    if let Some(sort) = args.get_mut(i + 1) {
+                        *sort = sort.replace("vcodec:h264,acodec:aac", "vcodec:vp9,acodec:opus");
+                    }
+                }
+            }
+            _ => {}
+        },
+        Mode::Audio => {
+            if ["m4a", "opus", "wav", "flac"].contains(&audio) {
+                set(args, "--audio-format", audio);
+            }
+        }
     }
 }
 
@@ -1384,6 +1426,37 @@ pub fn sanitize(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(not(target_os = "ios"))]
+    fn value(args: &[String], flag: &str) -> String {
+        args[args.iter().position(|a| a == flag).unwrap() + 1].clone()
+    }
+
+    #[cfg(not(target_os = "ios"))]
+    #[test]
+    fn containers_and_audio_formats() {
+        let mut v = video_args("res,vcodec:h264,acodec:aac".into());
+        apply_formats(&mut v, Mode::Video, "mp4", "mp3");
+        assert_eq!(v, video_args("res,vcodec:h264,acodec:aac".into()), "mp4 keeps 0.5.x args");
+
+        let mut v = video_args("res,vcodec:h264,acodec:aac".into());
+        apply_formats(&mut v, Mode::Video, "mkv", "mp3");
+        assert_eq!(value(&v, "--merge-output-format"), "mkv");
+
+        let mut v = video_args("res:1080,vcodec:h264,acodec:aac".into());
+        apply_formats(&mut v, Mode::Video, "webm", "mp3");
+        assert_eq!(value(&v, "--merge-output-format"), "webm");
+        assert_eq!(value(&v, "-S"), "res:1080,vcodec:vp9,acodec:opus");
+
+        for fmt in ["m4a", "opus", "wav", "flac"] {
+            let mut a = audio_args(None);
+            apply_formats(&mut a, Mode::Audio, "mp4", fmt);
+            assert_eq!(value(&a, "--audio-format"), fmt);
+        }
+        let mut a = audio_args(None);
+        apply_formats(&mut a, Mode::Audio, "mp4", "exe");
+        assert_eq!(value(&a, "--audio-format"), "mp3", "unknown values fall back");
+    }
 
     #[test]
     fn kick_links_choose_the_right_mode() {

@@ -10,6 +10,13 @@ pub struct Settings {
     pub concurrency: u32,
     /// Where downloads go; `None` means `Downloads\Oval`.
     pub folder: Option<PathBuf>,
+    /// Video container: "mp4" (default), "mkv" or "webm".
+    pub container: String,
+    /// Audio format: "mp3" (default), "m4a", "opus", "wav" or "flac".
+    pub audio_format: String,
+    /// A Netscape cookies.txt exported by the user, passed to yt-dlp. Oval
+    /// never asks for or stores passwords.
+    pub cookies: Option<PathBuf>,
 }
 
 impl Default for Settings {
@@ -17,6 +24,9 @@ impl Default for Settings {
         Self {
             concurrency: 3,
             folder: None,
+            container: "mp4".into(),
+            audio_format: "mp3".into(),
+            cookies: None,
         }
     }
 }
@@ -57,7 +67,11 @@ pub fn update(app: &AppHandle, f: impl FnOnce(&mut Settings)) -> Settings {
         if let Some(dir) = path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
-        let _ = std::fs::write(path, serde_json::to_string_pretty(&*s).unwrap_or_default());
+        // Temp file + rename: a crash mid-write never leaves half a file.
+        let tmp = path.with_extension("json.tmp");
+        if std::fs::write(&tmp, serde_json::to_string_pretty(&*s).unwrap_or_default()).is_ok() {
+            let _ = std::fs::rename(&tmp, &path);
+        }
     }
     s.clone()
 }

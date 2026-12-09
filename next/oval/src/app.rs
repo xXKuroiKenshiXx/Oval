@@ -662,6 +662,46 @@ impl Ctl {
             let key = self.qkey(ctx);
             ui.set_menu_title(if key == "audio" { "CALIDAD DE AUDIO" } else { "CALIDAD DE VIDEO" }.into());
             let cur = self.qvalue(key).to_string();
+            let s = settings::get(&self.app);
+            let formats: &[(&str, &str, &str)] = match key {
+                "audio" => &[
+                    ("mp3", "MP3", "compatible con todo"),
+                    ("m4a", "M4A", "AAC, sin recodificar en YouTube"),
+                    ("opus", "Opus", "el audio original de YouTube"),
+                    ("wav", "WAV", "sin pérdida del archivo; no mejora la fuente"),
+                    ("flac", "FLAC", "sin pérdida del archivo; no mejora la fuente"),
+                ],
+                "video" => &[
+                    ("mp4", "MP4", "abre en todos lados"),
+                    ("mkv", "MKV", "cualquier códec, sin recodificar"),
+                    ("webm", "WebM", "prefiere VP9 + Opus"),
+                ],
+                _ => &[],
+            };
+            let fmt_cur = if key == "audio" { s.audio_format.clone() } else { s.container.clone() };
+            let extra: Vec<MenuItem> = formats
+                .iter()
+                .map(|(v, l, n)| MenuItem {
+                    value: format!("fmt:{v}").into(),
+                    label: format!("Formato {l}").into(),
+                    note: (*n).into(),
+                    on: *v == fmt_cur,
+                })
+                .chain(std::iter::once(match &s.cookies {
+                    Some(p) => MenuItem {
+                        value: "cookies:clear".into(),
+                        label: "Quitar cookies.txt".into(),
+                        note: p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default().into(),
+                        on: true,
+                    },
+                    None => MenuItem {
+                        value: "cookies:import".into(),
+                        label: "Importar cookies.txt…".into(),
+                        note: "para sitios con sesión (Instagram)".into(),
+                        on: false,
+                    },
+                }))
+                .collect();
             Self::qlist(key)
                 .iter()
                 .map(|(v, label, _)| MenuItem {
@@ -675,6 +715,7 @@ impl Ctl {
                     .into(),
                     on: *v == cur,
                 })
+                .chain(extra)
                 .collect()
         };
         ui.set_menu_items(ModelRc::new(VecModel::from(items)));
@@ -683,7 +724,47 @@ impl Ctl {
     }
 
     fn menu_pick(&mut self, value: &str) {
-        if self.menu_ctx == "track" {
+        if let Some(fmt) = value.strip_prefix("fmt:") {
+            let audio = self.prefs.mode == "audio";
+            let fmt = fmt.to_string();
+            settings::update(&self.app, |s| {
+                if audio { s.audio_format = fmt.clone() } else { s.container = fmt.clone() }
+            });
+            if fmt == "wav" || fmt == "flac" {
+                self.toast("Sin pérdida desde aquí: la calidad sigue siendo la del sitio", false);
+            }
+        } else if value == "cookies:clear" {
+            settings::update(&self.app, |s| s.cookies = None);
+            self.toast("Cookies quitadas", false);
+        } else if value == "cookies:import" {
+            let app = self.app.clone();
+            async_runtime::spawn(async move {
+                let Some(f) = rfd::AsyncFileDialog::new()
+                    .set_title("Importar cookies.txt (formato Netscape)")
+                    .add_filter("cookies.txt", &["txt"])
+                    .pick_file()
+                    .await
+                else {
+                    return;
+                };
+                let ok = cookies_file_valid(f.path());
+                later(move |c| {
+                    if !ok {
+                        c.toast("Ese archivo no es un cookies.txt (Netscape)", true);
+                        return;
+                    }
+                    // Kept in Oval's folder: yt-dlp rewrites the jar it is given.
+                    let dest = dirs::config_dir().map(|d| d.join("Oval").join("cookies.txt"));
+                    match dest.map(|d| std::fs::copy(f.path(), &d).map(|_| d)) {
+                        Some(Ok(d)) => {
+                            settings::update(&c.app, |s| s.cookies = Some(d));
+                            c.toast("Cookies importadas", false);
+                        }
+                        _ => c.toast("No se pudieron copiar las cookies", true),
+                    }
+                });
+            });
+        } else if self.menu_ctx == "track" {
             self.tracks.lang = value.into();
             self.render_tracks();
         } else {
@@ -1097,6 +1178,14 @@ impl Ctl {
     }
 }
 
+/// A Netscape cookie jar: a header comment or tab-separated 7-field lines.
+fn cookies_file_valid(p: &std::path::Path) -> bool {
+    let Ok(text) = std::fs::read_to_string(p) else { return false };
+    text.starts_with("# Netscape HTTP Cookie File")
+        || text.starts_with("# HTTP Cookie File")
+        || text.lines().any(|l| !l.starts_with('#') && l.split('\t').count() == 7)
+}
+
 fn clipboard_text() -> Option<String> {
     arboard::Clipboard::new().ok()?.get_text().ok()
 }
@@ -1113,7 +1202,10 @@ fn no_videos_hint(url: &str) -> String {
 fn channel_error_hint(url: &str, e: &str) -> String {
     if logic::instagram_profile(url).is_some() {
         let low = e.to_lowercase();
-        if low.contains("login") || low.contains("sesión") || low.contains("cookies") || low.contains("rate") {
+        if low.contains("unable to extract") {
+            return "El lector de perfiles de Instagram de yt-dlp está roto ahora mismo. Pega enlaces de publicaciones en Enlace (con cookies.txt si piden sesión).".into();
+        }
+        if low.contains("empty media") || low.contains("login") || low.contains("sesión") || low.contains("cookies") || low.contains("rate") {
             return "Instagram pide iniciar sesión para listar el perfil. Pega enlaces de publicaciones sueltas en Enlace.".into();
         }
         return format!("Instagram: {e}. Puedes pegar enlaces de publicaciones sueltas en Enlace.");
