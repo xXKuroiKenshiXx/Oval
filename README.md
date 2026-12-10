@@ -10,8 +10,26 @@
 </p>
 
 <p align="center">
-  <a href="https://xxkuroikenshixx.github.io/Oval/"><b>Página web</b></a> ·
-  <a href="https://github.com/xXKuroiKenshiXx/Oval/releases/latest"><b>Descargar</b></a>
+  <a href="#descargar"><img src="docs/badges/pill-windows.svg" alt="Windows, Linux y FreeBSD" height="40"></a>
+  <a href="#compilar"><img src="docs/badges/pill-rust.svg" alt="Nativa en Rust" height="40"></a>
+  <a href="#qué-hace"><img src="docs/badges/pill-channels.svg" alt="Canales y directos" height="40"></a>
+  <a href="#qué-hace"><img src="docs/badges/pill-sites.svg" alt="Más de 1000 sitios" height="40"></a>
+  <a href="#qué-hace"><img src="docs/badges/pill-ai.svg" alt="IA opcional" height="40"></a>
+  <a href="#qué-hace"><img src="docs/badges/pill-languages.svg" alt="Español e inglés" height="40"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/xXKuroiKenshiXx/Oval"><img src="docs/badges/btn-source.svg" alt="Código fuente" height="44"></a>
+  <a href="https://xxkuroikenshixx.github.io/Oval/"><img src="docs/badges/btn-web.svg" alt="Página web y demo" height="44"></a>
+  <a href="https://github.com/xXKuroiKenshiXx/Oval/releases/latest"><img src="docs/badges/btn-windows.svg" alt="Descargar para Windows" height="44"></a>
+  <a href="https://github.com/xXKuroiKenshiXx/Oval/releases/latest"><img src="docs/badges/btn-linux.svg" alt="Descargar para Linux" height="44"></a>
+  <a href="https://github.com/xXKuroiKenshiXx/Oval/releases/latest"><img src="docs/badges/btn-freebsd.svg" alt="Descargar para FreeBSD" height="44"></a>
+  <a href="https://github.com/xXKuroiKenshiXx/Oval/releases/latest"><img src="docs/badges/btn-android.svg" alt="Descargar para Android" height="44"></a>
+  <a href="extension/README.md"><img src="docs/badges/btn-extension.svg" alt="Extensión para el navegador" height="44"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/xXKuroiKenshiXx/Oval/releases"><img src="https://img.shields.io/github/downloads/xXKuroiKenshiXx/Oval/total?style=for-the-badge&logo=github&color=3ddc97&label=Descargas" alt="Descargas totales"></a>
 </p>
 
 <p align="center">
