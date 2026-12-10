@@ -14,7 +14,7 @@ provides=('oval')
 conflicts=('oval')
 options=('!strip' '!debug')
 source=("OvalX-${pkgver}-linux-x86_64.tar.gz::${url}/releases/download/v${pkgver}/OvalX-${pkgver}-linux-x86_64.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('965a1c6efa8cfa11e5f88df1add2c98c507fba4268dc0adea9691649f2fb4a5b')
 
 package() {
   cp -a "$srcdir/usr" "$pkgdir/"
