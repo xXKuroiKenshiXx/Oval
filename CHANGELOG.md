@@ -4,29 +4,25 @@
 
 ## [1.0.0] - 2026-12-09
 
-### Oval X, edition features
+Oval X: la app de escritorio ahora es nativa, escrita en Rust, sin navegador incrustado.
 
-- Bitrate switch (high / low) with an approximate size per resolution.
-- Interface sounds for finished downloads and selections, with a setting.
-- Directo takes the color and badge of the platform in the link.
-- Pages yt-dlp does not know are searched for their video address.
-- Instagram and X profile listing through gallery-dl (installed on consent, needs your cookies).
-- Illustration in the AI notice; the search button pulses instead of spinning.
-- Channel videos start unselected, with a neutral look until picked; more room beside the row buttons.
-- Removed the "Reducir video" tool; centered footer; knock sound on selection.
-- Spanish and English, following the system by default; menu notes sit under their option so nothing is cut.
-- Badges and colors for Vimeo, Odysee, Rutube, VK, Niconico, Bilibili, PeerTube and more; their channel and live links open the right tab. Public Vimeo videos download again.
-- New round icon with the X, also on the taskbar.
+### Novedades
+- Español e inglés, según el idioma del sistema.
+- Canales: buscar dentro del canal y marcar solo los videos que querés.
+- Mejora con IA opcional (resolución y cuadros), instalada solo si aceptás.
+- Más plataformas con su color: Vimeo, Odysee, Rutube, VK, Niconico, Bilibili y otras.
+- En páginas desconocidas busca la dirección del video.
+- Formatos MKV y WebM; audio M4A, Opus, WAV y FLAC; elección de bitrate.
+- Se actualiza sola en Windows y AppImage, verificando SHA256SUMS (también `oval --update`).
+- Icono nuevo con la X, con una variante redonda; ventana normal para quien no quiera el óvalo.
+- Memoria en reposo en Windows 11: 53 MB (0.5.5: 104 MB).
+- Paquete nuevo para FreeBSD.
 
-### Oval Next (0.6.0, rama oval-next, en pruebas)
-- App nativa en Rust + Slint, sin WebView: ~93 MB de RAM en reposo frente a ~374 MB de 0.5.5, ventana en ~0,2 s.
-- El óvalo es una elipse real que se estira con la ventana; los clics fuera de ella pasan a lo de atrás.
-- El tamaño guardado nunca es el de minimizado: se acabó la ventana invisible de 0.5.x.
-- Formatos MKV y WebM; audio M4A, Opus, WAV y FLAC (sin pérdida desde la fuente, no la mejoran).
-- Importar cookies.txt para sitios que piden sesión. Oval no pide ni guarda contraseñas.
-- Perfiles de rendimiento (red lenta, equilibrado, máximo) con un tope global de conexiones.
-- Las descargas de yt-dlp, FFmpeg y Deno se verifican con su SHA-256 publicado antes de instalarse.
-- Limitación: listar perfiles de Instagram depende de yt-dlp, que hoy lo marca como roto.
+### A tener en cuenta
+- Se instala a mano esta vez: las versiones 0.5 no se actualizan solas a Oval X.
+- El APK de Android sigue siendo la app 0.5.5.
+- Se quitó "Reducir video".
+- No funcionaron en las pruebas: Dailymotion, Rumble, Youku, Huya y Douyu. Los videos con DRM no se soportan.
 
 ## [0.5.5] - 2026-11-30
 
