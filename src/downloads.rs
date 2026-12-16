@@ -87,6 +87,10 @@ pub struct Job {
     pub enhance: Option<crate::enhance::Enhance>,
     /// What the post-processing step is doing ("IA: generando cuadros…").
     pub stage: Option<String>,
+    /// What happened when the file was sent to the editor, once the job asked for it.
+    pub editor_note: Option<String>,
+    #[serde(skip)]
+    editor: Option<crate::editor_link::Target>,
     #[serde(skip)]
     dir: PathBuf,
     /// Set by "stop" on a live recording: finish and keep the file.
@@ -135,6 +139,9 @@ pub struct NewJob {
     /// AI enhancement requested in the app.
     #[serde(skip)]
     pub enhance: Option<crate::enhance::Enhance>,
+    /// Send the finished file to an open Open Definitive Video Editor (browser extension).
+    #[serde(skip)]
+    pub editor: Option<crate::editor_link::Target>,
 }
 
 /// Start and end of a clip, in seconds.
@@ -274,6 +281,8 @@ impl Queue {
                     precise: item.precise && section.is_some(),
                     enhance: item.enhance.filter(|_| mode == Mode::Video && !live),
                     stage: None,
+                    editor_note: None,
+                    editor: item.editor,
                     dir: item.dir.unwrap_or_else(|| dir.clone()),
                     stopping: false,
                     raw: None,
@@ -444,6 +453,8 @@ impl Queue {
                 precise: false,
                 enhance: None,
                 stage: None,
+                editor_note: None,
+                editor: None,
                 dir,
                 stopping: false,
                 raw: None,
@@ -922,7 +933,30 @@ async fn run_job(app: &AppHandle, id: u64, run: u64) -> Result<(), String> {
             j.error = Some(error.unwrap_or_else(|| tl!("La descarga falló", "The download failed").into()));
         }
     });
+    deliver_to_editor(app, id, run);
     Ok(())
+}
+
+/// Sends a finished job's file to the Open Definitive Video Editor when the job asked for it, off the
+/// queue's thread so a slow import never holds up downloads. The outcome shows on the job.
+fn deliver_to_editor(app: &AppHandle, id: u64, run: u64) {
+    let queue = app.state::<Queue>();
+    let (target, path) = {
+        let jobs = queue.jobs.lock().unwrap();
+        match jobs.iter().find(|j| j.id == id && j.run == run && j.status == Status::Done) {
+            Some(j) => (j.editor, j.path.clone()),
+            None => return,
+        }
+    };
+    let (Some(target), Some(path)) = (target, path) else { return };
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let note = match crate::editor_link::send(Path::new(&path), crate::editor_link::Kind::Media, target) {
+            Ok(done) => done,
+            Err(why) => why,
+        };
+        app.state::<Queue>().update_run(&app, id, run, |j| j.editor_note = Some(note));
+    });
 }
 
 /// Downloads only `section` and names the file after it, so several clips of
@@ -1180,6 +1214,7 @@ async fn finish_recording(
         j.total = size;
         j.path = Some(path.display().to_string());
     });
+    deliver_to_editor(app, id, run);
     Ok(())
 }
 

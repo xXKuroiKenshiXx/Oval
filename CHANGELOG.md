@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-16
+
+Envío directo al Open Definitive Video Editor.
+
+### Novedades
+- La extensión tiene un destino nuevo: **Editor · proyecto** y **Editor · timeline**. Además de guardar, manda al editor abierto los videos, clips, miniaturas y subtítulos (SRT o VTT). Con *timeline* también los coloca en la secuencia, en el cursor.
+- Oval encuentra el editor abierto por sí solo, sin botones ni carpetas vigiladas. Si el editor está cerrado, el archivo solo se guarda y la extensión lo avisa.
+- La extensión pasa a 0.6.0; la opción "OpenPremier · pronto" desaparece.
+
 ## [1.0.0] - 2026-12-09
 
 Oval X: la app de escritorio ahora es nativa, escrita en Rust, sin navegador incrustado.

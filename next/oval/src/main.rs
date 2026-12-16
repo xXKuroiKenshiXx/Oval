@@ -11,6 +11,8 @@ mod i18n;
 mod bridge;
 #[path = "../../../src/channel.rs"]
 mod channel;
+#[path = "../../../src/editor_link.rs"]
+mod editor_link;
 #[path = "../../../src/downloads.rs"]
 mod downloads;
 #[path = "../../../src/enhance.rs"]

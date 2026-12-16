@@ -5,14 +5,17 @@
 //!
 //! | Request                | Body                                              |
 //! | ---------------------- | ------------------------------------------------- |
-//! | `GET  /v1/hello`       |                                                   |
-//! | `POST /v1/download`    | url, title?, mode?, quality?, section?, precise?, folder?, live? |
+//! | `GET  /v1/hello`       | (answers `editor`: an Open Definitive Video Editor is open)        |
+//! | `POST /v1/download`    | url, title?, mode?, quality?, section?, precise?, folder?, live?, editor? |
 //! | `POST /v1/live`        | url: is it a live stream, since when, its recording |
 //! | `GET  /v1/jobs?ids=1,2`|                                                   |
 //! | `POST /v1/cancel`      | id                                                |
 //! | `POST /v1/stop`        | id: end a live recording and keep it              |
-//! | `POST /v1/transcript`  | url, format, lang?, section?, note?, folder?      |
-//! | `POST /v1/thumbnail`   | url, folder?                                      |
+//! | `POST /v1/transcript`  | url, format, lang?, section?, note?, folder?, editor? |
+//! | `POST /v1/thumbnail`   | url, folder?, editor?                             |
+//!
+//! `editor` is `"project"` or `"timeline"`: the file is also sent to an open Open Definitive Video Editor
+//! (see `editor_link.rs`).
 //! | `POST /v1/pick-folder` | folder?                                           |
 //! | `POST /v1/reveal`      | path?                                             |
 
@@ -24,6 +27,7 @@ use tauri::{AppHandle, Manager};
 use tiny_http::{Header, Method, Request, Response, Server};
 
 use crate::downloads::{self, Mode, NewJob, Queue, Section};
+use crate::editor_link::{Kind, Target};
 use crate::extras::{self, str_field};
 use crate::transcript::Format;
 
@@ -158,6 +162,7 @@ async fn route(app: &AppHandle, method: Method, path: &str, query: &str, body: &
             "app": "oval",
             "version": env!("CARGO_PKG_VERSION"),
             "folder": downloads::download_root(app),
+            "editor": crate::editor_link::available(),
         })),
         (Method::Post, "/v1/download") => download(app, body),
         (Method::Post, "/v1/live") => {
@@ -217,7 +222,11 @@ async fn route(app: &AppHandle, method: Method, path: &str, query: &str, body: &
             let path = extras::save_transcript(app, req)
                 .await
                 .map_err(|e| (502, e))?;
-            Ok(json!({ "path": path }))
+            let kind = match format {
+                Format::Srt | Format::Vtt => Some(Kind::Captions),
+                _ => None,
+            };
+            Ok(with_editor(body, json!({ "path": path }), &path, kind))
         }
         (Method::Post, "/v1/thumbnail") => {
             let url = str_field(body, "url").ok_or_else(|| bad("Falta el enlace"))?;
@@ -225,7 +234,7 @@ async fn route(app: &AppHandle, method: Method, path: &str, query: &str, body: &
             let path = extras::save_thumbnail(app, url, &folder)
                 .await
                 .map_err(|e| (502, e))?;
-            Ok(json!({ "path": path }))
+            Ok(with_editor(body, json!({ "path": path }), &path, Some(Kind::Media)))
         }
         (Method::Post, "/v1/pick-folder") => {
             let start = str_field(body, "folder").map(PathBuf::from);
@@ -244,6 +253,27 @@ async fn route(app: &AppHandle, method: Method, path: &str, query: &str, body: &
         }
         _ => Err((404, "No existe".into())),
     }
+}
+
+/// Adds `editor` to an answer when the extension asked for the saved file to go to the open
+/// editor: whether it worked and what to tell the user. A saved file stays saved either way.
+fn with_editor(body: &Value, mut answer: Value, path: impl AsRef<std::path::Path>, kind: Option<Kind>) -> Value {
+    let Some(target) = str_field(body, "editor").and_then(Target::parse) else {
+        return answer;
+    };
+    let sent = match kind {
+        Some(kind) => crate::editor_link::send(path.as_ref(), kind, target),
+        None => Err(tl!(
+            "Para el editor elige SRT o VTT",
+            "Choose SRT or VTT to send it to the editor"
+        )
+        .to_string()),
+    };
+    answer["editor"] = match sent {
+        Ok(message) => json!({ "ok": true, "message": message }),
+        Err(message) => json!({ "ok": false, "message": message }),
+    };
+    answer
 }
 
 fn section(body: &Value) -> Option<Section> {
@@ -294,6 +324,7 @@ fn download(app: &AppHandle, body: &Value) -> Answer {
             None
         },
         enhance: None,
+        editor: str_field(body, "editor").and_then(Target::parse),
     };
     let quality = str_field(body, "quality");
     // Record a live stream from now on, like the app's Directo tab.

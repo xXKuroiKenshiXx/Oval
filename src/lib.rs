@@ -6,6 +6,7 @@ mod i18n;
 #[cfg(desktop)]
 mod bridge;
 mod channel;
+mod editor_link;
 #[cfg(desktop)]
 mod compression;
 mod downloads;

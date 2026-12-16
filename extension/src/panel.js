@@ -135,6 +135,8 @@
     connected: null,
     ovalFolder: "",
     dest: null, // { path, name } chosen in the panel, or null for Oval's folder
+    editorSend: "", // "", "project" or "timeline": also send what is saved to an open Open Definitive Video Editor
+    editorOpen: false,
     clipIn: null,
     clipOut: null,
     quality: "max",
@@ -162,6 +164,7 @@
       state.connected = true;
       if (first) setTimeout(checkLive, 0);
       state.ovalFolder = hello.folder || "";
+      state.editorOpen = !!hello.editor;
     } catch (err) {
       if (state.connected !== false) log(String(err.message || err), "error");
       state.connected = false;
@@ -339,7 +342,7 @@ textarea::placeholder { color: var(--text-3); }
 .dest { display: flex; align-items: center; gap: 6px; }
 .dest .pill { flex: 1; min-width: 0; justify-content: flex-start; }
 .dest .pill span { overflow: hidden; text-overflow: ellipsis; }
-.dest-kind { flex: none; max-width: 120px; }
+.dest-kind { flex: none; max-width: 132px; }
 
 /* Status and log */
 .status { min-height: 16px; padding: 0 6px; font-size: 11.5px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -468,12 +471,14 @@ textarea::placeholder { color: var(--text-3); }
 
   el.note = h("textarea", { placeholder: "Nota personal (TL;DR) — opcional, va en la transcripción", rows: 2 });
 
-  // Destination: a folder for now; OpenPremier projects come later.
+  // Destination: always a folder; optionally also an open Open Definitive Video Editor (its project or timeline).
   el.destName = h("span");
   el.destBtn = h("button", { class: "pill", title: "Abrir la carpeta de destino", onclick: revealDest }, I.folder(), el.destName);
   el.destKind = h("select", { class: "dest-kind", "aria-label": "Destino", onchange: onDestKind },
-    h("option", { value: "folder", text: "Carpeta" }),
-    h("option", { value: "openpremier", text: "OpenPremier · pronto", disabled: true }));
+    h("option", { value: "", text: "Solo carpeta" }),
+    h("option", { value: "project", text: "Editor · proyecto" }),
+    h("option", { value: "timeline", text: "Editor · timeline" }));
+  el.destKind.title = "Además de guardar, enviar al Open Definitive Video Editor abierto: a su proyecto o a la línea de tiempo, en el cursor";
   const dest = h("div", { class: "dest" },
     el.destKind,
     el.destBtn,
@@ -637,9 +642,21 @@ textarea::placeholder { color: var(--text-3); }
     }
   }
 
-  function onDestKind() {
-    // Only folders exist for now; OpenPremier projects will be listed here.
-    el.destKind.value = "folder";
+  function editorTarget() {
+    return state.editorSend || undefined;
+  }
+
+  /** What Oval did with the file the editor was meant to get, in the log. */
+  function logEditor(result) {
+    if (result && result.message) log(result.message, result.ok ? undefined : "warn");
+  }
+
+  async function onDestKind() {
+    state.editorSend = el.destKind.value;
+    save({ editorSend: state.editorSend });
+    if (!state.editorSend) return;
+    if (!(await ensureConnected())) return;
+    if (!state.editorOpen) log("Open Definitive Video Editor no está abierto ahora: se guardará solo en la carpeta hasta que lo abras", "warn");
   }
 
   /* ---------- Clip ---------- */
@@ -769,6 +786,7 @@ textarea::placeholder { color: var(--text-3); }
       mode: audio ? "audio" : "video",
       quality: audio || state.quality === "max" ? undefined : state.quality,
       folder: destPath(),
+      editor: editorTarget(),
       ...extra,
     };
   }
@@ -827,16 +845,19 @@ textarea::placeholder { color: var(--text-3); }
         section: s || undefined,
         note: el.note.value.trim() || undefined,
         folder: destPath(),
+        editor: editorTarget(),
       });
       log(`Transcripción guardada: ${baseName(res.path)}`);
+      logEditor(res.editor);
       state.lastPath = res.path;
     });
   }
 
   function sendThumbnail() {
     return busy(el.thumbBtn, "Bajando la miniatura…", async () => {
-      const res = await oval("/v1/thumbnail", { url: pageUrl(), folder: destPath() });
+      const res = await oval("/v1/thumbnail", { url: pageUrl(), folder: destPath(), editor: editorTarget() });
       log(`Miniatura guardada: ${baseName(res.path)}`);
+      logEditor(res.editor);
     });
   }
 
@@ -1119,6 +1140,7 @@ textarea::placeholder { color: var(--text-3); }
             if (fresh.status === "done") log(`Listo: ${entry.label}`);
             if (fresh.status === "error") log(`${entry.label}: ${fresh.error || "error"}`, "error");
           }
+          if (fresh.editorNote && fresh.editorNote !== entry.job.editorNote) log(`${entry.label}: ${fresh.editorNote}`);
           entry.job = fresh;
         }
         renderJob(entry);
@@ -1159,8 +1181,12 @@ textarea::placeholder { color: var(--text-3); }
 
   /* ---------- Start ---------- */
 
-  api.storage.local.get(["dest", "quality", "format", "pos"]).then((saved) => {
+  api.storage.local.get(["dest", "editorSend", "quality", "format", "pos"]).then((saved) => {
     if (saved.dest && saved.dest.path) state.dest = saved.dest;
+    if (saved.editorSend === "project" || saved.editorSend === "timeline") {
+      state.editorSend = saved.editorSend;
+      el.destKind.value = state.editorSend;
+    }
     if (saved.quality) setQuality(saved.quality);
     if (saved.format) { state.format = saved.format; el.format.value = saved.format; }
     if (saved.pos) place(saved.pos);

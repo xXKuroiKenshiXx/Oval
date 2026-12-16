@@ -21,6 +21,11 @@ cerrado, la extensión lo abre (el navegador pregunta la primera vez si puede ab
    - **Ver en YouTube** abre el panel de transcripción de YouTube.
    - La **nota** (TL;DR) se añade al principio de la transcripción en Markdown.
    - **Destino**: por defecto la carpeta de Oval; el lápiz abre un selector de carpeta.
+   - **Editor · proyecto / timeline** (junto al destino): además de guardar, manda lo que
+     exportes al Open Definitive Video Editor abierto. *Proyecto* lo añade al proyecto;
+     *timeline* también lo coloca en la secuencia, en el cursor. Los subtítulos (SRT o VTT)
+     entran como pista de la secuencia abierta. Si el editor está cerrado, solo se guarda y
+     el panel lo avisa. Las transcripciones en texto o Markdown no se envían.
 
 En un **directo de Twitch o Kick** el panel cambia:
 
