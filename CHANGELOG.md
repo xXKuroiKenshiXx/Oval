@@ -2,7 +2,9 @@
 
 ## [Unreleased]
 
-Envío directo al Open Definitive Video Editor (la extensión se publica con la versión de Oval).
+## [1.0.1] - 2026-12-16
+
+Envío directo al Open Definitive Video Editor.
 
 ### Novedades
 - La extensión tiene un destino nuevo: **Editor · proyecto** y **Editor · timeline**. Además de guardar, manda al editor abierto los videos, clips, miniaturas y subtítulos (SRT o VTT). Con *timeline* también los coloca en la secuencia, en el cursor.
