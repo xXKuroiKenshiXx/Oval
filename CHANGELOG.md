@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-17
+
+### Correcciones
+- El envío al Open Definitive Video Editor encuentra el editor abierto aunque haya guardado su enlace en la carpeta con su nombre nuevo.
+
 ## [1.0.1] - 2026-12-16
 
 Envío directo al Open Definitive Video Editor.
