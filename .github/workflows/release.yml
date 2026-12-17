@@ -140,6 +140,8 @@ jobs:
             cp -r /w/packaging/arch /home/builder/pkg
             cp /w/linux/*.tar.gz /home/builder/pkg/
             sed -i "s/^pkgver=.*/pkgver=$V/" /home/builder/pkg/PKGBUILD
+            sum=$(sha256sum /home/builder/pkg/*.tar.gz | cut -c1-64)
+            sed -i "s/^sha256sums=.*/sha256sums=(\"$sum\")/" /home/builder/pkg/PKGBUILD
             chown -R builder /home/builder/pkg
             su builder -c "cd /home/builder/pkg && makepkg --nodeps"
             cp /home/builder/pkg/*.pkg.tar.zst /w/dist/'
