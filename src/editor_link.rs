@@ -49,6 +49,8 @@ struct Link {
     token: String,
 }
 
+/// Where the editor may have written its link. It was first `OpenEditor`; the editor now uses its
+/// product name, so both are looked at and the most recently written one wins.
 fn link_file() -> Option<PathBuf> {
     if let Some(file) = std::env::var_os("OPENEDITOR_LINK_FILE") {
         return Some(PathBuf::from(file));
@@ -62,7 +64,18 @@ fn link_file() -> Option<PathBuf> {
             .map(PathBuf::from)
             .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/share")))?
     };
-    Some(base.join("OpenEditor").join("link.json"))
+    newest(["Open Definitive Video Editor", "OpenEditor"].map(|dir| base.join(dir).join("link.json")))
+}
+
+/// The existing file written last; the first candidate when none exists.
+fn newest(candidates: [PathBuf; 2]) -> Option<PathBuf> {
+    let stamp = |p: &PathBuf| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    let [first, second] = candidates;
+    match (stamp(&first), stamp(&second)) {
+        (Some(a), Some(b)) if b > a => Some(second),
+        (None, Some(_)) => Some(second),
+        _ => Some(first),
+    }
 }
 
 fn read_link() -> Option<Link> {
@@ -224,6 +237,26 @@ mod tests {
         println!("{}", send(Path::new(&clip), Kind::Media, Target::Project).unwrap());
         println!("{}", send(Path::new(&clip), Kind::Media, Target::Timeline).unwrap());
         println!("{}", send(Path::new(&srt), Kind::Captions, Target::Project).unwrap());
+    }
+
+    /// Read-only: finds an open editor through its default link file and says hello.
+    #[test]
+    #[ignore = "needs a running Open Definitive Video Editor"]
+    fn open_editor_is_found_at_its_default_link() {
+        assert!(available(), "no editor answered at the default link location");
+    }
+
+    #[test]
+    fn the_link_written_last_wins_between_the_old_and_new_folder() {
+        let dir = std::env::temp_dir().join(format!("oval-link-{}", std::process::id()));
+        let (new, old) = (dir.join("new.json"), dir.join("old.json"));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(&old, "{}").unwrap();
+        assert_eq!(newest([new.clone(), old.clone()]), Some(old.clone()), "only the old one exists");
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        std::fs::write(&new, "{}").unwrap();
+        assert_eq!(newest([new.clone(), old.clone()]), Some(new), "the newer one wins");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
