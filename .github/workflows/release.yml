@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 env:
-  VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.1.0' }}
+  VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.0.0' }}
 
 jobs:
   windows:

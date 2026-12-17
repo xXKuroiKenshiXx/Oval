@@ -17,17 +17,8 @@ DIST = ROOT / "dist"
 FILES = ["src/background.js", "src/panel.js", *(f"icons/{s}.png" for s in (16, 32, 48, 96, 128))]
 
 
-def app_version() -> str:
-    """The extension ships with the app, so it takes the app's version."""
-    for line in (ROOT.parent / "Cargo.toml").read_text(encoding="utf-8").splitlines():
-        if line.startswith("version"):
-            return line.split('"')[1]
-    raise SystemExit("No version in Cargo.toml")
-
-
 def manifest(browser: str) -> dict:
     m = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))
-    m["version"] = app_version()
     if browser == "firefox":
         # Firefox runs background scripts as an event page, not a service worker.
         m["background"] = {"scripts": ["src/background.js"]}
